@@ -56,3 +56,38 @@ screen changed.
 organization's) and G1 (the lead sees the first wording, not the approved one). The dependency audit fails.
 
 **Next.** Phase 02, only when asked.
+
+## Phase 02: Selestial component audit and transfer plan
+
+**Status: complete.** Documentation only. Nothing was copied from Selestial and no app file changed.
+
+| | |
+|---|---|
+| Phase 01 evidence | Checked first: all four files are in the starting commit `f9d74ec`, clean worktree, `main` still `80881af`. Nothing had to be rebuilt |
+| Selestial-AI | `b3c5adee65ed160194a1dc7a85a61a4726bf6cf3`, cloned outside this repository and made read-only. Its worktree is unchanged |
+| Added | `reuse.md`, `interface-contracts.md`, `transfer-order.md`, this section |
+
+**Proof**
+
+| Check | Result |
+|---|---|
+| Every cited path, line and symbol against the pinned commits | 66 citations, 0 wrong |
+| Contract examples against Vistrial's types | Compile; the two that must fail do |
+| Which screens reach each candidate | Worked out from imports |
+| Selestial's pure tests on Vistrial's versions, in a scratch copy | 124 pass. One screen suite could not load: the copy left out its fixture |
+| The engine with a Meridian catalogue | Duplicate, missing deadline, denied and unanswered approval behave as asked. 0 messages, 0 network requests |
+| Vistrial's Strategist and Briefing stories at 390 and 1440 | Rendered, no sideways scrolling |
+| Lint, tests, build | Not run: documentation only |
+
+**Blocked**
+
+- **L1:** copying any Selestial file waits for the owner's written word on its licence. Phases 03 to 05 copy nothing.
+- Selestial's screens were not run, so conclusions about their look are from source only.
+
+**For Phase 03.** Build batch A in `transfer-order.md`. Checks it, or the phase named, must prove:
+
+- [ ] Flag off: the Phase 01 baseline tests pass unchanged (03)
+- [ ] Two clients: neither sees the other's synthetic records (03)
+- [ ] One archived role shares a skill with an active role, and only the archived one stops (04, 05)
+- [ ] A simulation sends nothing, and every case reaches the step it is about (12)
+- [ ] A dashboard source goes down: the figure says so and never shows zero (23)

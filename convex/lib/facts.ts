@@ -58,6 +58,15 @@ export type FactWrite = {
 };
 
 /**
+ * What a person said that a run may use: about the client, from the run itself, when it is for one; otherwise the
+ * organization's own fact. A client's run never reads the organization's answer as if it were the client's.
+ */
+export async function answerFor(ctx: QueryCtx, run: Pick<Doc<"agentRuns">, "workspaceId" | "clientId" | "clientAnswers">, factKey: string): Promise<string> {
+  if (run.clientId) return run.clientAnswers?.[factKey] ?? "";
+  return (await liveFact(ctx, run.workspaceId, factKey))?.value ?? "";
+}
+
+/**
  * Writes a fact. Replacing inserts a new row and marks the old one superseded; nothing is edited into a
  * new value. A person's statement (`verifiedBy` set) is verified. Everything else is unverified.
  */

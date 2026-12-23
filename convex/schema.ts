@@ -922,6 +922,11 @@ export default defineSchema({
     needsInputReason: v.optional(v.literal("timedOut")),
     startedBy: v.string(),
     inputRef: v.string(),
+    /**
+     * What a person said about the client this run is for, by question key. Kept on the run: it is about the
+     * client, so it never becomes a fact about the organization. Only on runs with a `clientId`.
+     */
+    clientAnswers: v.optional(v.record(v.string(), v.string())),
     /** Quality mode: thorough (the default) or fast (faster models, lower cap). */
     mode: v.optional(v.union(v.literal("thorough"), v.literal("fast"))),
     /** The model family chosen for this: claude, gpt or gemini (lib/models.ts). Missing means the platform's own route. */
@@ -2567,6 +2572,8 @@ export default defineSchema({
     lastViewedAt: v.optional(v.number()),
     /** "Accept" on the lead's page, with the name they typed. Not a signature; won still waits for the Owner. */
     acceptedAt: v.optional(v.number()),
+    /** The approved version of the proposal the lead had in front of them. Missing on acceptances from before it was kept. */
+    acceptedVersion: v.optional(v.number()),
     acceptedName: v.optional(v.string()),
     /** What accepting did in the CRM: marking the deal won proposed for the Owner, or the step to do by hand. */
     wonStep: v.optional(v.object({ state: v.union(v.literal("proposed"), v.literal("doItYourself")), detail: v.string() })),

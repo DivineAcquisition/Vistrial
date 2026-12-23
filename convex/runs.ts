@@ -11,7 +11,7 @@ import { workspaceMutation, workspaceQuery } from "./lib/builders";
 import { writeAudit } from "./lib/audit";
 import { PLATFORM_CEILING, SOFT_WARNING_RATIO, capScope, dayKey, overCap } from "./lib/caps";
 import { addDaySpend, daySpend } from "./lib/capRows";
-import { currentAgentSlug, isAgentLive } from "./catalog";
+import { CATALOG, currentAgentSlug, isAgentLive } from "./catalog";
 import { assertClaims, assertSourcesExist } from "./lib/evidence";
 import { SYNTHETIC_WORDS } from "./lib/engineeringOs/environment";
 import { notFound, userError } from "./lib/errors";
@@ -23,7 +23,7 @@ import { markOf, parseModelRoute } from "./lib/models";
 import { INJECTION_FIXTURE, TEST_SKILL, devSkillsEnabled, isActionTool, isCollectTool, wrapUntrusted } from "./lib/registry";
 import { collectResult, type Platform } from "./lib/researchShapes";
 import { saveSourceRef, setSourceStatus } from "./lib/sourceRefs";
-import { writeFact } from "./lib/facts";
+import { cleanFactValue, writeFact } from "./lib/facts";
 import { estimateCents } from "./lib/estimate";
 import { MUTATION_TOOLS as MI_TOOLS } from "./skills/marketIntelligence/tools";
 import { OFFER_TOOLS } from "./skills/offerIntelligence/tools";
@@ -322,6 +322,7 @@ export async function startRunFor(
     projectId,
     inputRef,
     clientId,
+    clientAnswers,
     ...input
   }: {
     workspaceId: Id<"workspaces">;
@@ -340,6 +341,8 @@ export async function startRunFor(
     inputRef?: string;
     /** The client the run is for, when it has no project to take one from. The caller has already checked it. */
     clientId?: Id<"clients">;
+    /** What was said about that client, by question key. Dropped when the run is not for a client. */
+    clientAnswers?: Record<string, string>;
     mode?: "thorough" | "fast";
     /** The model a person picked for this run. Missing means the one they last chose for this kind of work, else the platform's route. */
     model?: string;
@@ -414,7 +417,7 @@ export async function startRunFor(
     outputTokens: 0,
     ...(free ? { free: true } : {}),
     ...(free && packageId ? { packageId, ...(capCentsOverride !== undefined ? { capCentsOverride } : {}) } : {}),
-    ...(runClient ? { clientId: runClient } : {}),
+    ...(runClient ? { clientId: runClient, ...(clientAnswers ? { clientAnswers } : {}) } : {}),
   });
   await writeAudit(ctx, {
     workspaceId: workspaceId,
@@ -435,6 +438,12 @@ export async function startRunFor(
   return id;
 }
 
+/** Work that exists but no screen offers (trend reading, the weekly plan): an agent starts it on its own schedule. */
+function onlyOnSchedule(skillSlug: string) {
+  const skill = skillFor(skillSlug);
+  return Boolean(skill && !skill.devOnly) && !CATALOG.some((agent) => agent.skills.some((row) => row.slug === skillSlug));
+}
+
 export const start = workspaceMutation({
   args: {
     agentSlug: v.string(),
@@ -446,8 +455,12 @@ export const start = workspaceMutation({
     /** The model family picked for this run: claude, gpt or gemini. Missing means the organization's default. */
     model: v.optional(v.string()),
   },
-  handler: async (ctx, { projectId, ...input }) =>
-    startRunFor(ctx, { workspaceId: ctx.workspaceId, userId: ctx.identity.subject, role: ctx.member.role, projectId, ...input }),
+  handler: async (ctx, { projectId, ...input }) => {
+    if (onlyOnSchedule(input.skillSlug)) notFound();
+    // Work with no project is the organization's own, so it is not for someone who may not see that.
+    if (!projectId) ctx.clients.require(undefined);
+    return startRunFor(ctx, { workspaceId: ctx.workspaceId, userId: ctx.identity.subject, role: ctx.member.role, projectId, ...input });
+  },
 });
 
 export const stop = workspaceMutation({
@@ -1254,7 +1267,8 @@ export const askTimeout = internalMutation({
 
 /**
  * An Owner, Admin or Member answers the question a run is waiting on. The answer is saved as a verified business
- * fact, because the person stated it, and the run picks up where it stopped.
+ * fact, because the person stated it, and the run picks up where it stopped. An answer about a client stays on
+ * the client's run: a fact is about the organization, and every member can read it.
  */
 export const answer = workspaceMutation({
   args: { runId: v.id("agentRuns"), questionId: v.string(), answer: v.string() },
@@ -1265,15 +1279,20 @@ export const answer = workspaceMutation({
     if (run.status !== "waiting" || run.waitingFor?.questionId !== args.questionId) {
       throw userError("That question has already been answered or has changed.");
     }
-    await writeFact(ctx, {
-      workspaceId: ctx.workspaceId,
-      factKey: run.waitingFor.questionKey,
-      value: args.answer,
-      sourceType: "owner",
-      sourceReference: `run:${run._id}`,
-      recordedBy: ctx.identity.subject,
-      verifiedBy: ctx.identity.subject,
-    });
+    if (run.clientId) {
+      const value = cleanFactValue(args.answer);
+      await ctx.db.patch(run._id, { clientAnswers: { ...run.clientAnswers, [run.waitingFor.questionKey]: value } });
+    } else {
+      await writeFact(ctx, {
+        workspaceId: ctx.workspaceId,
+        factKey: run.waitingFor.questionKey,
+        value: args.answer,
+        sourceType: "owner",
+        sourceReference: `run:${run._id}`,
+        recordedBy: ctx.identity.subject,
+        verifiedBy: ctx.identity.subject,
+      });
+    }
     await ctx.db.patch(run._id, {
       status: "running",
       waitingFor: undefined,

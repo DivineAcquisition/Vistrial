@@ -126,7 +126,7 @@ function SharePanel({ proposal, onShare }: { proposal: ProposalData; onShare?: (
           </p>
           {share.acceptedAt ? (
             <p className="text-sm text-foreground">
-              Accepted by {share.acceptedName} on {day(share.acceptedAt)}. {share.wonStep?.detail ?? "Mark the deal won in your CRM when you are ready."}
+              Accepted by {share.acceptedName} on {day(share.acceptedAt)}{share.acceptedVersion ? `, version ${share.acceptedVersion}` : ""}. {share.wonStep?.detail ?? "Mark the deal won in your CRM when you are ready."}
             </p>
           ) : null}
         </>
@@ -187,6 +187,14 @@ export function ProposalView({ proposal, onClose, onShare }: { proposal: Proposa
               <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
               This proposal did not pass every check. It cannot be sent; read why in Approvals.
             </p>
+          ) : proposal.edited ? (
+            <>
+              <p className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/8 p-3 text-sm text-foreground">
+                <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+                The text was edited after Dealmaker wrote it, so {proposal.leadName}&apos;s page is closed: it would show the first wording, not what was approved. Ask for a new proposal to send one.
+              </p>
+              {proposal.share?.acceptedAt ? <SharePanel proposal={proposal} /> : null}
+            </>
           ) : !proposal.approved ? (
             <p className="text-sm text-muted-foreground">It waits for your review in Approvals. Nothing reaches {proposal.leadName} until a person approves it and sends it.</p>
           ) : (

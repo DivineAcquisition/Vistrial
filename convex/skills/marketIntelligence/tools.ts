@@ -4,7 +4,7 @@ import type { MutationCtx } from "../../_generated/server";
 import { runCaps } from "../../lib/capRows";
 import { screenClaims, type ClaimInput } from "../../lib/evidence";
 import { readBusinessContext } from "../../lib/businessContext";
-import { liveFact } from "../../lib/facts";
+import { answerFor } from "../../lib/facts";
 import { runChecks } from "./checks";
 import { latest, latestDone, projectOf, projectSources, recordOf } from "./records";
 import { renderReport } from "./render";
@@ -58,7 +58,7 @@ const contextRead: MutationTool = async (ctx, run) => {
   if (!project) return { failCode: "no_project" };
   const business = await readBusinessContext(ctx, run, project);
   const { profile, facts } = business;
-  const answered = async (key: string) => (await liveFact(ctx, run.workspaceId, key))?.value ?? "";
+  const answered = (key: string) => answerFor(ctx, run, key);
   const answeredMarket = await answered("researchMarket");
   const answeredArea = await answered("researchGeography");
   const market = project.market || answeredMarket || profile?.offer || "";

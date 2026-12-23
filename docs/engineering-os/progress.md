@@ -143,3 +143,45 @@ The page was looked at from its story at 390 and 1440, light and dark, with no s
 
 **Next: Phase 04**, only when asked. What it must reuse is in `isolation.md`, section 8. G10 and G1 from Phase 01 are
 still open, and G9 and G11 are for Phase 04 to decide.
+
+## Fixes after Phase 03
+
+Asked for by the owner: fix what stops the recent work from going out. Not a numbered phase; Phase 04 is not started.
+
+**What blocked a release**
+
+| Blocker | Fix |
+|---|---|
+| CI's dependency audit failed: 5 high, 2 moderate, 1 low | `next` 16.4.6, `convex` 1.51.2, `papaparse` 5.7.2, `htmlparser2` 12.0.0, and updates inside `hono`, `semver` and `ws`. **0 vulnerabilities** |
+| That Convex version needs Node 22; CI used 20 | CI uses 22. Vercel already uses 24 |
+| Next.js stopped every other build made by an AI agent | Gone with the update |
+| Every `/app` page failed on a server without settings | One plain page says it is not connected |
+
+**What was wrong in the product**
+
+| | Was | Now |
+|---|---|---|
+| G10 | Analysing a client's offer filed the run and the offer as the organization's own | Both stay with the client |
+| New | An agent's question about a client saved the answer as a fact about the organization | The answer stays on the client's run (`agentRuns.clientAnswers`) |
+| New | A client's run read the organization's own offer, channels, market and area as the client's | It reads only what was said about that client |
+| New | One client's approved research could feed another client's offer analysis, or the organization's | Each reads only its own (`convex/lib/approvedReports.ts`) |
+| G1 | After an edit, a lead's page showed the first price, not the approved one | An edited proposal's page closes, and the team is told to ask for a new one |
+| G2 | Acceptance did not record a version | `proposals.acceptedVersion` |
+| G5 | Five Dealmaker tables were outside the client guard | Inside it |
+| G9, G11 | A Member could start hidden work, and the organization's work after being switched off from it | Both answer "Not found." |
+| G6, G7 | Two kinds of asset could not be filtered; "90-day marketing channel plan" went to a diagnosis | Both can; the chat asks |
+
+**What people will notice.** A client's offer analysis now needs an approved market report **for that client**.
+
+**Results**, from a clean `npm ci`: audit 0 vulnerabilities; lint 0 errors, 11 warnings as before; typecheck passed;
+162 files and 1,296 tests passed; build passed first time; no secrets in the public files. In
+`engineeringOs.baseline.test.ts` the "Gap" tests for the rows above now prove the fix; the rest are unchanged.
+
+**Not done here**
+
+- **Facts already saved.** Clients' offers filed as the organization's before this fix are still there. Someone with
+  access should check "What Vistrial knows" for a client's offer and remove it.
+- G4: whether a Member may decline is the owner's decision.
+- G3, the rest of G7, and G8 are features of Phases 14, 19 and 04.
+
+**Data.** Two optional fields, no migration. **Rollback:** revert the commit.

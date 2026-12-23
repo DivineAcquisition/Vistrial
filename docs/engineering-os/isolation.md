@@ -155,16 +155,18 @@ real Convex backend on this machine, with invented identities, and a real browse
 | Queued, then switched off or revoked | Pass: no effect, 11 reasons | "background work" | — |
 | Platform halt | Pass | "leaves the platform halt meaning what it did" | — |
 | Seed twice, reset twice | Pass: 11 and 8, then 0. Same-named stranger kept | "seeding and resetting" | Same |
-| Missing backend or settings | Pass on the page. **See below for the app shell** | `view.test.tsx`, `page.test.tsx` | Stopped backend: says so, shows nothing, returns by itself |
+| Missing backend or settings | Pass on the page. The app shell too, see below | `view.test.tsx`, `page.test.tsx` | Stopped backend: says so, shows nothing, returns by itself |
 | Whole session, outside calls | Pass: 0 | Every test | Browser spoke only to this machine |
 | Every ordinary change and action refused | Pass, including any added later | "refuses every ordinary change" | A write, a run and an action |
 | Sales work with the feature off | Pass | `engineeringOs.baseline.test.ts` (17), unchanged | — |
 
 **Pending:** signing in with Clerk on the shared development deployment. Nothing was deployed there.
 
-**Older problem, not changed here:** with no Clerk or Convex settings at all, every `/app` page fails with an error
-page, because the organization menu asks for a Convex client that is not there
-(`src/components/shell/organization-switcher.tsx`). It shows no data, but it is not a tidy "unavailable".
+**No settings at all:** every `/app` page used to fail with an error page. Fixed afterwards: the app says "Vistrial
+isn't connected here" and draws nothing else (`src/components/shell/app-frame.tsx`).
+
+**Previews cannot open it.** `src/proxy.ts` sends `/app` on a `vercel.app` address to the production app, where
+Engineering OS is refused. Use `npm run dev` with the shared development deployment.
 
 ## 8. For Phase 04
 

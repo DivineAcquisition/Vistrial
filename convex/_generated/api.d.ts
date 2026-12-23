@@ -90,6 +90,7 @@ import type * as lib_agentSurfaces from "../lib/agentSurfaces.js";
 import type * as lib_agentTasks from "../lib/agentTasks.js";
 import type * as lib_agents from "../lib/agents.js";
 import type * as lib_approvals from "../lib/approvals.js";
+import type * as lib_approvedReports from "../lib/approvedReports.js";
 import type * as lib_assetStatus from "../lib/assetStatus.js";
 import type * as lib_audit from "../lib/audit.js";
 import type * as lib_authIssuers from "../lib/authIssuers.js";
@@ -438,6 +439,7 @@ declare const fullApi: ApiFromModules<{
   "lib/agentTasks": typeof lib_agentTasks;
   "lib/agents": typeof lib_agents;
   "lib/approvals": typeof lib_approvals;
+  "lib/approvedReports": typeof lib_approvedReports;
   "lib/assetStatus": typeof lib_assetStatus;
   "lib/audit": typeof lib_audit;
   "lib/authIssuers": typeof lib_authIssuers;

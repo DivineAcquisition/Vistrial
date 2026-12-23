@@ -15,9 +15,11 @@ import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
 import { CATALOG } from "./catalog";
+import { approvedReportsFor } from "./lib/approvedReports";
 import { ROUTE_CHOICES, ROUTE_QUESTION, routeIntent } from "./lib/chatRouting";
 import { GUARDED } from "./lib/clientGuard";
 import { NOT_FOUND } from "./lib/errors";
+import { answerFor } from "./lib/facts";
 import { skillFor } from "./lib/skills";
 import type { ScriptedModel } from "./lib/toolRouter";
 import schema from "./schema";
@@ -207,25 +209,28 @@ describe("the agent and skill registry", () => {
 });
 
 describe("the public door that starts a run", () => {
-  it("Gap: starts a skill no screen offers, for any Member, even one whose schedule is switched off", async () => {
+  it("refuses work no screen offers, to a Member and to the Owner", async () => {
     const t = makeTester();
-    const { member, workspaceId } = await organization(t, STRATEGIST);
-    const settings = await member.query(api.approvals.settings, { workspaceId });
-    expect(settings).toMatchObject({ trendPosts: false, canEdit: false });
-    const runId = await member.mutation(api.runs.start, { workspaceId, agentSlug: STRATEGIST, skillSlug: "industry-trends" });
-    expect(await t.run((ctx) => ctx.db.get(runId))).toMatchObject({ skillSlug: "industry-trends", status: "queued", startedBy: "milo" });
+    const { owner, member, workspaceId } = await organization(t, STRATEGIST);
+    for (const who of [member, owner]) {
+      for (const skillSlug of ["industry-trends", "task-proposer", "landing-page-build", "playbook-study"]) {
+        expect(await message(who.mutation(api.runs.start, { workspaceId, agentSlug: STRATEGIST, skillSlug })), skillSlug).toBe(NOT_FOUND);
+      }
+    }
+    expect(await t.run((ctx) => ctx.db.query("agentRuns").collect())).toEqual([]);
   });
 
-  it("Gap: starts the organization's own work for a Member who was switched off from it", async () => {
+  it("refuses the organization's own work to a Member who was switched off from it", async () => {
     const t = makeTester();
     const { owner, member, workspaceId } = await organization(t, STRATEGIST);
     const milo = (await owner.query(api.settings.people, { workspaceId })).members.find((row) => row.name === "milo")!;
     await owner.mutation(api.clients.setOwnWork, { workspaceId, memberId: milo.id, ownWork: false });
     expect((await member.query(api.clients.list, { workspaceId })).ownWork).toBe(false);
-    const runId = await member.mutation(api.runs.start, { workspaceId, agentSlug: STRATEGIST, skillSlug: "offer-intelligence" });
-    // The run is made and spends the organization's credits, though this Member cannot open it.
-    expect((await t.run((ctx) => ctx.db.get(runId)))?.clientId).toBeUndefined();
-    expect(await message(member.query(api.runs.get, { workspaceId, runId }))).toBe(NOT_FOUND);
+    expect(await message(member.mutation(api.runs.start, { workspaceId, agentSlug: STRATEGIST, skillSlug: "offer-intelligence" }))).toBe(NOT_FOUND);
+    expect(await t.run((ctx) => ctx.db.query("agentRuns").collect())).toEqual([]);
+    // Switched back on, the same call starts it.
+    await owner.mutation(api.clients.setOwnWork, { workspaceId, memberId: milo.id, ownWork: true });
+    expect(await member.mutation(api.runs.start, { workspaceId, agentSlug: STRATEGIST, skillSlug: "offer-intelligence" })).toBeTruthy();
   });
 
   it("refuses an agent that does not own the skill, and an agent that is off", async () => {
@@ -303,15 +308,14 @@ async function approvedResearch(t: Tester, workspaceId: Id<"workspaces">) {
 }
 
 describe("a channel strategy request", () => {
-  it("Gap: is asked about or sent to other work, never recognised; Campaign Strategy cannot be opened or run", async () => {
+  it("Gap: is asked about, as no skill does it yet; Campaign Strategy cannot be opened or run", async () => {
     const t = makeTester();
     const { owner, workspaceId } = await organization(t, STRATEGIST);
     const routes = CHANNEL_REQUESTS.map((text) => [text, routeIntent(text)]);
     expect(routes).toEqual([
       ["Which channel should I focus on: LinkedIn, email, Meta or YouTube?", null],
       ["Build me a channel strategy", null],
-      // "90-day" alone sends it to the growth diagnosis without asking.
-      ["Create a 90-day marketing channel plan", "growth-diagnostics"],
+      ["Create a 90-day marketing channel plan", null],
       ["Where should I put my ad budget?", null],
     ]);
     expect(ROUTE_CHOICES.map((choice) => choice.skill)).toEqual(["market-intelligence", "offer-intelligence", "growth-diagnostics"]);
@@ -467,29 +471,38 @@ describe("call review to proposal to approval", () => {
     expect(await t.run((ctx) => ctx.db.query("crmActions").collect())).toEqual([]);
   });
 
-  it("Gap: an edit asks for approval again, but the lead's page then shows the first wording, not the approved one", async () => {
+  it("an edit closes the lead's page for good: it never shows wording other than what was approved", async () => {
     const t = makeTester();
     const { owner, admin, workspaceId, proposalId, assetId } = await proposalFromCall(t);
     await admin.mutation(api.approvals.decide, { workspaceId, approvalId: (await approvalFor(admin, workspaceId)).id, approve: true });
     const token = (await owner.mutation(api.proposalPage.share, { workspaceId, proposalId })).url.split("/p/")[1];
 
-    // Works today: the edit makes the proposal wait again and takes the page down meanwhile.
+    expect((await t.mutation(api.proposalPage.page, { secret: SECRET, token }))?.price.title).toBe("Reporting Review: $4,500");
+
     await owner.mutation(api.assets.addVersion, { workspaceId, assetId, body: "# Reporting Review for Jordan\n\nReporting Review: $10,000", claims: [] });
-    expect(await t.mutation(api.proposalPage.page, { secret: SECRET, token })).toBeNull();
-    await expect(t.mutation(api.proposalPage.accept, { secret: SECRET, token, name: "Jordan Lee" })).rejects.toThrow();
-
-    // The Admin approves version 2 at $10,000. The same link comes back with version 1's $4,500.
+    const closed = async () => {
+      expect(await t.mutation(api.proposalPage.page, { secret: SECRET, token })).toBeNull();
+      expect(await message(t.mutation(api.proposalPage.accept, { secret: SECRET, token, name: "Jordan Lee" }))).toBe(NOT_FOUND);
+    };
+    await closed();
+    // An Admin approves $10,000. The page was written at $4,500, so it stays closed instead of coming back.
     await admin.mutation(api.approvals.decide, { workspaceId, approvalId: (await approvalFor(admin, workspaceId)).id, approve: true });
-    const asset = await owner.query(api.assets.get, { workspaceId, assetId });
-    expect(asset).toMatchObject({ status: "approved", currentVersion: 2 });
-    expect(asset.body).toContain("$10,000");
-    const page = await t.mutation(api.proposalPage.page, { secret: SECRET, token });
-    expect(page?.price.title).toBe("Reporting Review: $4,500");
+    expect(await owner.query(api.assets.get, { workspaceId, assetId })).toMatchObject({ status: "approved", currentVersion: 2 });
+    await closed();
+    expect(await owner.query(api.proposals.proposal, { workspaceId, proposalId })).toMatchObject({ approved: false, edited: true });
+    expect(await message(owner.mutation(api.proposalPage.share, { workspaceId, proposalId }))).toMatch(/edited after it was written/);
+    expect((await t.run((ctx) => ctx.db.get(proposalId)))?.acceptedAt).toBeUndefined();
+  });
 
-    // And an acceptance does not say which version was accepted.
+  it("an acceptance records the approved version the lead had in front of them", async () => {
+    const t = makeTester();
+    const { owner, admin, workspaceId, proposalId, assetId } = await proposalFromCall(t);
+    await admin.mutation(api.approvals.decide, { workspaceId, approvalId: (await approvalFor(admin, workspaceId)).id, approve: true });
+    const token = (await owner.mutation(api.proposalPage.share, { workspaceId, proposalId })).url.split("/p/")[1];
     await t.mutation(api.proposalPage.accept, { secret: SECRET, token, name: "Jordan Lee" });
-    const accepted = (await t.run((ctx) => ctx.db.get(proposalId)))!;
-    expect(Object.keys(accepted).filter((key) => /version/i.test(key))).toEqual([]);
+    const { currentVersion } = await owner.query(api.assets.get, { workspaceId, assetId });
+    expect(await t.run((ctx) => ctx.db.get(proposalId))).toMatchObject({ acceptedName: "Jordan Lee", acceptedVersion: currentVersion });
+    expect((await owner.query(api.proposals.proposal, { workspaceId, proposalId })).share).toMatchObject({ acceptedVersion: currentVersion });
   });
 
   it("Gap: a Member is refused at the approvals queue but can decline the same draft on its own page", async () => {
@@ -581,9 +594,9 @@ function fill(spec: Spec, ids: Record<string, string>, workspaceId: string) {
 }
 
 describe("Dealmaker's records of a client the Member is not assigned to", () => {
-  it("Gap: five of its tables are outside the shared client guard, so each function must check for itself", () => {
+  it("are behind the shared client guard, so a function cannot forget to check", () => {
     const guarded = new Set<string>(GUARDED);
-    expect(["callNotes", "callReviews", "proposals", "dealBriefings", "objectionRuns"].filter((table) => guarded.has(table))).toEqual([]);
+    expect(["callNotes", "callReviews", "proposals", "dealBriefings", "objectionRuns"].filter((table) => !guarded.has(table))).toEqual([]);
   });
 
   it("do not show through any query or change through any mutation that takes their ids", { timeout: 30_000 }, async () => {
@@ -626,21 +639,50 @@ describe("Dealmaker's records of a client the Member is not assigned to", () => 
     expect((await owner.mutation(api.proposalPage.share, { workspaceId, proposalId: ids.proposals })).url).toContain("/p/");
   });
 
-  it("Gap: analysing a client's offer files the client's words as the organization's own, open to that Member", async () => {
+  it("analysing a client's offer keeps their words on their own run, closed to that Member, and reads only their research", async () => {
     const t = makeTester();
     const { owner, member, workspaceId } = await organization(t, STRATEGIST);
     const harbor = await owner.mutation(api.clients.create, { workspaceId, type: "business", name: `${HIDDEN} Dental`, business: {} });
     await approvedResearch(t, workspaceId);
     const { cardId } = await owner.mutation(api.offers.saveVersion, { workspaceId, clientId: harbor, name: `${HIDDEN} implants`, price: "$4,000", included: ["Consultation"], guarantee: "", terms: "", targetCustomer: "" });
-    expect(await message(member.query(api.offers.get, { workspaceId, cardId }))).toBe(NOT_FOUND);
+    // The organization's own report is about another business, so it is not enough.
+    expect(await message(owner.mutation(api.offerRuns.analyse, { workspaceId, cardId }))).toMatch(/market report for this client first/);
+    await t.run(async (ctx) => {
+      const report = await ctx.db.query("assets").withIndex("by_workspace_kind", (q) => q.eq("workspaceId", workspaceId).eq("kind", "marketReport")).first();
+      const { _id, _creationTime, createdByRun, ...rest } = report!;
+      void [_id, _creationTime, createdByRun];
+      await ctx.db.insert("assets", { ...rest, clientId: harbor });
+    });
+
+    // Neither side's approved research reaches the other's work.
+    const clientsOf = (clientId?: Id<"clients">) => t.run(async (ctx) => (await approvedReportsFor(ctx, { workspaceId, clientId }, 5)).map((row) => row.clientId ?? null));
+    expect(await clientsOf()).toEqual([null]);
+    expect(await clientsOf(harbor)).toEqual([harbor]);
 
     const { runId } = await owner.mutation(api.offerRuns.analyse, { workspaceId, cardId });
-    // The run names no client, so the Member who cannot open the offer can open the work on it.
-    expect((await t.run((ctx) => ctx.db.get(runId)))?.clientId).toBeUndefined();
-    expect((await member.query(api.runs.get, { workspaceId, runId })).skillSlug).toBe("offer-intelligence");
-    // And the client's offer is now a fact about the organization, read into its other work.
-    const facts = JSON.stringify(await member.query(api.facts.list, { workspaceId }));
-    expect(facts).toContain(HIDDEN);
+    expect(await t.run((ctx) => ctx.db.get(runId))).toMatchObject({ clientId: harbor, clientAnswers: { offerDetails: expect.stringContaining(HIDDEN) } });
+    expect(await message(member.query(api.runs.get, { workspaceId, runId }))).toBe(NOT_FOUND);
+    expect(await owner.query(api.facts.list, { workspaceId })).toEqual([]);
+  });
+
+  it("an answer about a client stays on that client's run, and one about the organization is still remembered", async () => {
+    const t = makeTester();
+    const { owner, workspaceId } = await organization(t, STRATEGIST);
+    const harbor = await owner.mutation(api.clients.create, { workspaceId, type: "business", name: "Harbor", business: {} });
+    const waiting = (clientId?: Id<"clients">) =>
+      t.run((ctx) =>
+        ctx.db.insert("agentRuns", { workspaceId, ...(clientId ? { clientId } : {}), agentSlug: STRATEGIST, skillSlug: "offer-intelligence", status: "waiting", startedBy: "dana", inputRef: "offer-intelligence", startedAt: 1, costCents: 0, inputTokens: 0, outputTokens: 0, waitingFor: { questionId: "q", questionKey: "offerDetails", question: "What do they sell?", askedAt: 1 } }),
+      );
+    const theirs = await waiting(harbor);
+    await owner.mutation(api.runs.answer, { workspaceId, runId: theirs, questionId: "q", answer: `${HIDDEN} implants, $4,000` });
+    expect(await owner.query(api.facts.list, { workspaceId })).toEqual([]);
+    const ours = await waiting();
+    await owner.mutation(api.runs.answer, { workspaceId, runId: ours, questionId: "q", answer: "Our own retainer" });
+    const read = (runId: Id<"agentRuns">) => t.run(async (ctx) => answerFor(ctx, (await ctx.db.get(runId))!, "offerDetails"));
+    expect(await read(theirs)).toBe(`${HIDDEN} implants, $4,000`);
+    expect(await read(ours)).toBe("Our own retainer");
+    // A client nobody was asked about reads nothing, never the organization's answer.
+    expect(await read(await waiting(harbor))).toBe("");
   });
 
   it("answers a hidden client's record exactly as a missing one", async () => {

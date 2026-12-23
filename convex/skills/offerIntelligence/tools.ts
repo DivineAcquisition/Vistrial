@@ -5,7 +5,8 @@ import type { MutationCtx } from "../../_generated/server";
 import { readBusinessContext } from "../../lib/businessContext";
 import { runCaps } from "../../lib/capRows";
 import { INSUFFICIENT_PREFIX, screenClaims, sourceRefsInWorkspace, type ClaimInput, type ClaimProblem } from "../../lib/evidence";
-import { liveFact } from "../../lib/facts";
+import { approvedReportsFor } from "../../lib/approvedReports";
+import { answerFor } from "../../lib/facts";
 import { describeDecision } from "../../decisions";
 import { latest, latestDone, projectOf, recordOf } from "../marketIntelligence/records";
 import type { ToolOutcome } from "../marketIntelligence/tools";
@@ -90,11 +91,7 @@ async function statedOffers(ctx: MutationCtx, run: Doc<"agentRuns">) {
  * or none that cites a competitor source, the run stops here: the analysis never invents a competitor offer.
  */
 const contextRead: MutationTool = async (ctx, run) => {
-  const approved = await ctx.db
-    .query("assets")
-    .withIndex("by_workspace_kind_status", (q) => q.eq("workspaceId", run.workspaceId).eq("kind", "marketReport").eq("status", "approved"))
-    .order("desc")
-    .take(MAX_REPORTS);
+  const approved = await approvedReportsFor(ctx, { workspaceId: run.workspaceId, clientId: run.clientId }, MAX_REPORTS);
   if (approved.length === 0) return { failCode: "no_approved_research" };
 
   const reports: OfferContext["reports"] = [];
@@ -143,8 +140,8 @@ const contextRead: MutationTool = async (ctx, run) => {
         .filter((row) => row.runId === run._id)
         .map(lite)
     : [];
-  const offerDetails = (await liveFact(ctx, run.workspaceId, "offerDetails"))?.value ?? "";
-  const answeredChannels = (await liveFact(ctx, run.workspaceId, "acquisitionChannels"))?.value ?? "";
+  const offerDetails = await answerFor(ctx, run, "offerDetails");
+  const answeredChannels = await answerFor(ctx, run, "acquisitionChannels");
   const profile = business.profile;
   const channels = businessChannels(profile?.channels ?? "", answeredChannels, ownSources);
   const gaps = [...(profile?.offer.trim() || offerDetails ? [] : ["offerDetails"]), ...(channels.length ? [] : ["acquisitionChannels"])];

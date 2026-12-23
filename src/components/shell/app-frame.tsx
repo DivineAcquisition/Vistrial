@@ -10,6 +10,7 @@ import { FreeSessionFlow } from "@/components/onboarding/free-session-flow";
 import { OnboardingFlow } from "@/components/onboarding/onboarding-flow";
 import { PackageFlow } from "@/components/onboarding/package-flow";
 import { ProductShell } from "@/components/shell/product-shell";
+import { EmptyState } from "@/components/ui/empty-state";
 import { ArchivedNotice } from "@/components/settings/organization-data";
 import { CreditsProvider } from "@/lib/credits";
 import { ShellProvider, type ScopeChoice, type ShellAccount, type ShellOrganization, type WorkspaceShell } from "@/components/shell/shell-context";
@@ -20,7 +21,14 @@ import type { Id } from "../../../convex/_generated/dataModel";
 
 export function AppFrame({ children }: { children: React.ReactNode }) {
   const ready = useConvexReady();
-  if (!ready) return <ProductShell agents={[]}>{children}</ProductShell>;
+  if (!ready) {
+    // No sign-in or backend is set for this server. The shell and every page read one, so neither is drawn.
+    return (
+      <main className="grid min-h-dvh place-items-center bg-background p-4 text-foreground">
+        <EmptyState kind="unconfigured" title="Vistrial isn't connected here." detail="This server has no sign-in or backend settings, so there is nothing to show. Add the ones listed in .env.local.example, then restart it." />
+      </main>
+    );
+  }
   return <LiveFrame>{children}</LiveFrame>;
 }
 

@@ -1,14 +1,20 @@
 # Engineering OS: interface foundation
 
 Phase 06. The workspace shell, the Agents & Skills pages as the pattern for the rest, and a few pieces for showing
-results. Drawn only where Engineering OS is switched on: development. **Production keeps the layout it has.**
+results. Drawn for the Vistrial team, and for anyone where Engineering OS is switched on. **Customers keep the layout
+they have.**
 
 ## 1. The switch
 
-The server decides (`webEnvironment`, `src/lib/engineering-os/environment.ts`) before anything is drawn, so one layout
-never flashes before the other. On: `WorkspaceShellLayout`. Off: the older shell, untouched (`ProductShellInner`).
+In development the server decides (`webEnvironment`, `src/lib/engineering-os/environment.ts`) before anything is drawn.
+On: `WorkspaceShellLayout`. Off: the older shell (`ProductShellInner`).
 
-The switch chooses a layout. It gives nobody access: every page and function still checks who is asking. Whether
+**The Vistrial team gets the layout in production too** (the owner's decision, 2026-12-23). `organizations.mine` says whether
+the signed-in person has a `staff` row, and `src/components/shell/layout-choice.tsx` picks the layout. They may go back with
+*Use the older layout*, which this browser remembers. There, nothing about Engineering OS is asked for or drawn: Agents &
+Skills stays in development.
+
+Either way it chooses a layout. It gives nobody access: every page and function still checks who is asking. Whether
 **Agents & Skills** is offered is the backend's answer for that person in that workspace.
 
 ## 2. Where everything is
@@ -144,5 +150,5 @@ Invented data only. Before: `screens/06-before-library.png`. After: `06-library-
 
 ## 10. Undoing it
 
-Turn the switch off: the older shell returns at once. Or revert the commit. No table or field was added. The archive
+In development, turn the switch off. In production, each person can go back, and removing a `staff` row does it for them. Or revert the commit. No table or field was added. The archive
 guard from Phase 05 is separate and stays.

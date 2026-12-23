@@ -126,6 +126,10 @@ describe("accounts and organizations", () => {
     const mine = await owner.query(api.organizations.mine, {});
     expect(mine.organizations).toEqual([expect.objectContaining({ workspaceId, name: "Northlight Growth", role: "owner", accountId })]);
     expect(mine.accounts).toEqual([expect.objectContaining({ accountId, owner: true, organizations: 1, canAdd: true })]);
+    // Not on the Vistrial team until enrolled, and being on it adds no organization.
+    expect(mine.team).toBe(false);
+    await t.run((ctx) => ctx.db.insert("staff", { userId: "nora", role: "platform_admin" }));
+    expect(await owner.query(api.organizations.mine, {})).toEqual({ ...mine, team: true });
     // One organization and nobody else: exactly what a workspace was.
     expect(await owner.query(api.workspace.mine, {})).toMatchObject({ workspaceId, role: "owner" });
   });

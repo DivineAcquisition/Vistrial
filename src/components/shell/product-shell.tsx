@@ -7,9 +7,10 @@ import { LayoutListIcon, MenuIcon } from "@/components/icons";
 
 import { ThemeToggle } from "@/components/app/theme-toggle";
 import { AskButton, ChatPanelProvider, LiveChatPanel, useChatPanel } from "@/components/chat/side-panel";
-import { useEngineeringOsOn } from "@/components/engineering-os/entry";
 import { JourneySidebar } from "@/components/shell/journey-sidebar";
+import { useLayoutChoice } from "@/components/shell/layout-choice";
 import { WorkspaceShellLayout } from "@/components/workspace-shell/workspace-shell";
+import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { agentStateLabel, type RailAgent, type RailDepartment } from "@/lib/shell/rail";
 import { cn } from "@/lib/utils";
@@ -35,8 +36,7 @@ function RightColumn() {
 }
 
 export function ProductShell(props: Parameters<typeof ProductShellInner>[0]) {
-  // Decided by the server before anything is drawn, so one layout never flashes before the other.
-  const workspace = useEngineeringOsOn();
+  const { workspace } = useLayoutChoice();
   return <ChatPanelProvider>{workspace ? <WorkspaceShellLayout agents={props.agents}>{props.children}</WorkspaceShellLayout> : <ProductShellInner {...props} />}</ChatPanelProvider>;
 }
 
@@ -51,6 +51,7 @@ function ProductShellInner({
 }) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
+  const { choose } = useLayoutChoice();
 
   return (
     // `overflow-x-clip`, not `hidden`: `hidden` makes this wrapper a scroll container, and a sticky child
@@ -79,6 +80,11 @@ function ProductShellInner({
                   </span>
                 ))}
               </div>
+              {choose ? (
+                <Button size="sm" variant="ghost" onClick={() => choose("new")}>
+                  Use the new layout
+                </Button>
+              ) : null}
               <AskButton />
               <ThemeToggle />
             </div>

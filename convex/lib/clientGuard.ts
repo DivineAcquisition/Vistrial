@@ -46,6 +46,7 @@ const DIRECT: readonly TableNames[] = [
   "dealmakerVoices",
   "dealmakerSettings",
   "decisions",
+  "engineeringOsFixtures",
   "intakes",
   "integrationConnections",
   "metaConnections",

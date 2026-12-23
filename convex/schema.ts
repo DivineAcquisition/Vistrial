@@ -5,6 +5,7 @@ import { assetStatus } from "./lib/assetStatus";
 import { briefView } from "./lib/dealmaker/briefView";
 import { proposalView } from "./lib/dealmaker/proposalView";
 import { reviewView } from "./lib/dealmaker/reviewView";
+import { engagementValidator, fixtureKeyValidator } from "./lib/engineeringOs/fixtures";
 import { factSourceType, factStatus, feedbackKind } from "./lib/factShapes";
 import { approvalKind, approvalStatus, briefingKind, expectedReturn, proposedBy, taskEvidence, taskStatus, taskTry, taskWork } from "./lib/taskShapes";
 import { folder as playbookFolder, itemSource, itemStatus, kind as playbookKind, lessonSource, lessonStatus, objectionTag, stage as playbookStage } from "./lib/playbook";
@@ -140,6 +141,24 @@ export default defineSchema({
     updatedAt: v.number(),
   }).index("by_workspace", ["workspaceId", "status", "updatedAt"]),
 
+  /**
+   * The synthetic engagement Engineering OS is tried on (docs/engineering-os/isolation.md). Kept apart from every
+   * table that work, billing or a connected account reads. `manifest` is exactly what the seed wrote.
+   */
+  engineeringOsFixtures: defineTable({
+    workspaceId: v.id("workspaces"),
+    clientId: v.id("clients"),
+    fixture: fixtureKeyValidator,
+    version: v.number(),
+    engagement: engagementValidator,
+    reviewedAt: v.optional(v.number()),
+    reviewedBy: v.optional(v.string()),
+    manifest: v.array(v.object({ table: v.string(), id: v.string() })),
+    createdAt: v.number(),
+  })
+    .index("by_workspace", ["workspaceId"])
+    .index("by_fixture", ["fixture"]),
+
   /** A Member or Viewer may see this client. Owners and Admins see every client and need no row. */
   clientAssignments: defineTable({
     workspaceId: v.id("workspaces"),
@@ -163,6 +182,11 @@ export default defineSchema({
     /** When an Owner archived it, and who. It is read-only until it is brought back. */
     archivedAt: v.optional(v.number()),
     archivedBy: v.optional(v.string()),
+    /**
+     * Set only by the Engineering OS seed on a development deployment (convex/engineeringOsFixtures.ts): the whole
+     * organization is invented, refuses every ordinary change, and is closed where Engineering OS is off.
+     */
+    synthetic: v.optional(v.object({ fixture: v.string(), version: v.number() })),
   })
     .index("by_slug", ["slug"])
     .index("by_account", ["accountId"]),

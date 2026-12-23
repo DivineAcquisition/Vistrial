@@ -230,7 +230,7 @@ export const sweep = internalMutation({
   handler: async (ctx, args) => {
     const page = await ctx.db.query("workspaces").paginate({ numItems: SWEEP_PAGE, cursor: args.cursor ?? null });
     for (const workspace of page.page) {
-      if (workspace.status === "active") await alertsFor(ctx, workspace);
+      if (workspace.status === "active" && !workspace.synthetic) await alertsFor(ctx, workspace);
     }
     if (!page.isDone) await ctx.scheduler.runAfter(0, internal.briefing.sweep, { cursor: page.continueCursor });
     return null;

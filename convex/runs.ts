@@ -13,6 +13,7 @@ import { PLATFORM_CEILING, SOFT_WARNING_RATIO, capScope, dayKey, overCap } from 
 import { addDaySpend, daySpend } from "./lib/capRows";
 import { currentAgentSlug, isAgentLive } from "./catalog";
 import { assertClaims, assertSourcesExist } from "./lib/evidence";
+import { SYNTHETIC_WORDS } from "./lib/engineeringOs/environment";
 import { notFound, userError } from "./lib/errors";
 import { ModelError, NO_SPEND, complete, type Spend } from "./lib/modelRouter";
 import { driveTools } from "./lib/integrations/google/driveTools";
@@ -348,6 +349,8 @@ export async function startRunFor(
     fixedModel?: string;
   },
 ) {
+  // Nothing runs in a synthetic organization, whoever asks: this is the only door to paid model work.
+  if ((await ctx.db.get(workspaceId))?.synthetic) throw userError(SYNTHETIC_WORDS, "not_allowed");
   if (checkCredit && !free) await assertCanSpend(ctx, workspaceId);
   requireWork(role);
   const project = projectId ? await ctx.db.get(projectId) : null;

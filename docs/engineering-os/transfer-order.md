@@ -24,7 +24,7 @@ Numbers in brackets are rows in `reuse.md`. Nothing here is built.
 | F. Simulation | 12 | 1, 2, playback (12), test-before-publish (11) | Engine first, then screens | 11 for a design to simulate | Hide it. Nothing live depends on it |
 | G. Reporting | 23 | 3, then trend chart (15), then figures (16) | One figure at a time | 13, 14, 15 for money | Remove the figure |
 | H. Studio | Later | Canvas (13) | No | F in use, and a decision on two packages | — |
-| — | Not scheduled | Inbox (14) | — | A decision to store client conversations | — |
+| — | Not scheduled | Conversations (14) | — | A decision to store client conversations | — |
 
 **Before D, fix two Phase 01 findings:** G10 (a client's offer filed as the organization's) and G1 (the lead sees
 the first wording). A better decision card in front of G1 would make a wrong approval look more trustworthy.

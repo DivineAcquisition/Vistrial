@@ -77,7 +77,7 @@ organization's) and G1 (the lead sees the first wording, not the approved one). 
 | Selestial's pure tests on Vistrial's versions, in a scratch copy | 124 pass. One screen suite could not load: the copy left out its fixture |
 | The engine with a Meridian catalogue | Duplicate, missing deadline, denied and unanswered approval behave as asked. 0 messages, 0 network requests |
 | Vistrial's Strategist and Briefing stories at 390 and 1440 | Rendered, no sideways scrolling |
-| Lint, tests, build | Not run: documentation only |
+| Lint, tests, build | Not run at the time, as documentation only. **That was wrong:** `src/lib/architecture.test.ts` also reads `docs/`, and two of these files broke it. Found and fixed in Phase 03 |
 
 **Blocked**
 
@@ -91,3 +91,55 @@ organization's) and G1 (the lead sees the first wording, not the approved one). 
 - [ ] One archived role shares a skill with an active role, and only the archived one stops (04, 05)
 - [ ] A simulation sends nothing, and every case reaches the step it is about (12)
 - [ ] A dashboard source goes down: the figure says so and never shows zero (23)
+
+## Phase 03: rebuild boundary and development isolation
+
+**Status: complete in code and tests. The signed-in check on the shared development deployment is pending.**
+Read `isolation.md` first.
+
+| | |
+|---|---|
+| Started from | `1b38c8b`, clean, on `rebuild/engineering-os`. **Not pushed, nothing deployed** |
+| Next.js guides read | Server and client components, environment variables, `notFound`, `connection` |
+| Selestial | Nothing copied |
+
+**Changed paths**
+
+- New: `convex/engineeringOs.ts`, `convex/engineeringOsFixtures.ts`, `convex/lib/engineeringOs/`,
+  `src/lib/engineering-os/`, `src/components/engineering-os/`, `src/app/(product)/app/engineering-os/`,
+  `src/app/dev/engineering-os/`, `docs/engineering-os/isolation.md`, and their tests
+- Changed, each only for a synthetic workspace: `convex/lib/access.ts`, `convex/access.ts`, `convex/lib/builders.ts`,
+  `convex/lib/clientGuard.ts`, `convex/organizations.ts`, `convex/runs.ts`, `convex/briefing.ts`
+- `convex/schema.ts`: one optional field and one table. `convex/_generated/api.d.ts`: written by `convex dev`, not by hand
+- Drawn only when switched on: `src/app/(product)/app/layout.tsx`, `src/components/shell/journey-sidebar.tsx`
+
+**Results**
+
+| Command | Outcome |
+|---|---|
+| `npm test` (two halves in parallel) | Passed: 161 files, 1,293 tests, 37 of them new |
+| `convex/engineeringOs.baseline.test.ts` | 17 pass, file unchanged since Phase 01 |
+| `npm run lint` | Passed: 0 errors, the same 11 warnings |
+| `npm run typecheck` | Passed |
+| `npm run build` | Passed. The run before it hit the agent-only stop described in `plan.md`, section 3 |
+| `npm run assert:no-secrets` | Passed. The public files hold none of the invented data and neither setting |
+| `npm audit` | Not repeated; no dependency changed. Still failing as in the baseline |
+
+**Checked by hand**, on a Convex backend running only on this machine and a real browser: `isolation.md`, section 7.
+The page was looked at from its story at 390 and 1440, light and dark, with no sideways scrolling.
+
+**What the checks found and fixed**
+
+- An Owner could still export or restore a synthetic workspace. The sweep test caught it.
+- The page and the sidebar row crashed in a real browser. Tests that only draw the page had passed.
+- Two Phase 02 documents broke an existing test.
+
+**Blocked or pending**
+
+- Clerk sign-in on the shared development deployment. It needs a person (`isolation.md`, section 5).
+- With no settings at all, every `/app` page fails with an error page. That was so before this phase.
+
+**Rollback.** Turn the setting off, or revert the commit. No existing row is changed.
+
+**Next: Phase 04**, only when asked. What it must reuse is in `isolation.md`, section 8. G10 and G1 from Phase 01 are
+still open, and G9 and G11 are for Phase 04 to decide.

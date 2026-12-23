@@ -5,7 +5,7 @@ import { writeAudit } from "../audit";
 import { userError } from "../errors";
 import { digestOf } from "./digest";
 
-export type EventInput = Pick<Doc<"engineeringOsEvents">, "action" | "summary" | "reason" | "roleId" | "skillKey" | "otherRoleId" | "transferId">;
+export type EventInput = Pick<Doc<"engineeringOsEvents">, "action" | "summary" | "reason" | "roleId" | "skillKey" | "otherRoleId" | "transferId" | "engagementId" | "topic" | "ref" | "revision" | "audience">;
 export type Operation = { workspaceId: Id<"workspaces">; actor: string; operationId: string };
 
 export const REUSED_WORDS = "That request was already used for something else. Look at the preview again.";

@@ -11,6 +11,7 @@ import { lifecycleRow, skillKey, type LifecycleKind, type LifecycleState } from 
 import type { EngineeringOsAction } from "./access";
 import { inputProblem, outputProblem, type SkillContract } from "./contracts";
 import { canonical, digestOf } from "./digest";
+import { isSimulated } from "./director/shapes";
 import { bindingFor } from "./eligibility";
 import { once, cleanReason, type Operation } from "./operations";
 import { REGISTRY, findContract, findRole, isTestDouble, roleStatus, type Registry, type RoleDefinition } from "./registry";
@@ -75,11 +76,13 @@ export async function stateOf(ctx: Ctx, workspaceId: Id<"workspaces">, subject: 
   return { state: row.state, revision: row.revision, reviewPending: row.reviewPending, guidance: row.guidance ?? null, changedAt: row.changedAt };
 }
 
+/** Grants of skills in the registry. Being allowed one of Director's pretend skills makes nobody experimental or active. */
 export async function grantsOf(ctx: Ctx, workspaceId: Id<"workspaces">, roleId?: string): Promise<Doc<"engineeringOsGrants">[]> {
-  return ctx.db
+  const rows = await ctx.db
     .query("engineeringOsGrants")
     .withIndex("by_binding", (q) => (roleId === undefined ? q.eq("workspaceId", workspaceId) : q.eq("workspaceId", workspaceId).eq("roleId", roleId)))
     .collect();
+  return rows.filter((row) => !isSimulated(row.skillSlug));
 }
 
 export async function ownerOf(ctx: Ctx, workspaceId: Id<"workspaces">, contract: SkillContract): Promise<{ roleId: string; revision: number; previous: string | null }> {

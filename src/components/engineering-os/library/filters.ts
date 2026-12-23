@@ -38,4 +38,6 @@ export const agentPath = (id: string) => `${LIBRARY_PATH}/agents/${encodeURIComp
 /** A skill's key is "slug@version"; its address is slug/version. */
 export const skillPath = (key: string) => `${LIBRARY_PATH}/skills/${key.replace("@", "/")}`;
 export const resultPath = (workId: string) => `${LIBRARY_PATH}/results/${workId}`;
+/** One revision of a plan Director made, and its run. */
+export const planPath = (planRow: string) => `${LIBRARY_PATH}/agents/director/plans/${planRow}`;
 export const transferPath = (transferId: string) => `${LIBRARY_PATH}/transfers/${transferId}`;

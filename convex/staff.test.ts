@@ -30,7 +30,7 @@ describe("staff access", () => {
     const workspaceId = await owner.mutation(api.workspace.create, { name: "Alpha" });
     await t.mutation(internal.staffAdmin.enroll, { userId: "staff-1", role: "platform_admin" });
 
-    expect(Object.keys(staffFns).sort()).toEqual(["enter", "grant", "listMine"]);
+    expect(Object.keys(staffFns).sort()).toEqual(["engineeringOsDesk", "enter", "grant", "listMine", "openEngineeringOs"]);
 
     const bare = t.withIdentity(person("staff-1", "staff@example.com"));
     const stringClaim = t.withIdentity(person("staff-1", "staff@example.com", { secondFactor: "true" }));
@@ -40,6 +40,8 @@ describe("staff access", () => {
       );
       await expect(caller.mutation(api.staff.enter, { workspaceId })).rejects.toThrow(NOT_FOUND);
       await expect(caller.query(api.staff.listMine, {})).rejects.toThrow(NOT_FOUND);
+      await expect(caller.query(api.staff.engineeringOsDesk, {})).rejects.toThrow(NOT_FOUND);
+      await expect(caller.mutation(api.staff.openEngineeringOs, { workspaceId, reason: "Helping the owner", hours: 4 })).rejects.toThrow(NOT_FOUND);
     }
 
     const ready = t.withIdentity(person("staff-1", "staff@example.com", { secondFactor: true }));

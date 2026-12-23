@@ -20,8 +20,8 @@ describe("the library's address", () => {
   });
 
   it("names a skill's version in its address", () => {
-    expect(skillPath("offer-intelligence@1")).toBe("/app/engineering-os/library/skills/offer-intelligence/1");
-    expect(agentPath("growth-architect")).toBe("/app/engineering-os/library/agents/growth-architect");
+    expect(skillPath("offer-intelligence@1")).toBe("/admin/os/library/skills/offer-intelligence/1");
+    expect(agentPath("growth-architect")).toBe("/admin/os/library/agents/growth-architect");
   });
 
   it("narrows by group, state and words together, and keeps archived ones apart", () => {

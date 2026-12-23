@@ -95,6 +95,8 @@ export const mine = signedInQuery({
       archived,
       /** On the Vistrial team. It chooses a layout and nothing else: what the team may do is checked where it is done. */
       team: staff !== null,
+      /** Whether to show the way to Engineering OS. Support staff help with accounts, and it is not for them. */
+      engineeringOs: staff?.role === "platform_admin",
     };
   },
 });

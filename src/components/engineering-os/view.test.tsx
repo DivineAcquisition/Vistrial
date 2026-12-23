@@ -3,8 +3,6 @@ import { describe, expect, it } from "vitest";
 
 import { storyExample, storyRoles } from "@/app/dev/engineering-os/example";
 import { EngineeringOsStory } from "@/app/dev/engineering-os/story";
-import { EngineeringOsEntry, EngineeringOsProvider } from "./entry";
-import type { Id } from "../../../convex/_generated/dataModel";
 
 const page = (state: string) => renderToStaticMarkup(<EngineeringOsStory example={storyExample()} roles={storyRoles()} state={state} theme="light" />);
 
@@ -35,12 +33,5 @@ describe("the Engineering OS page", () => {
     for (const state of ["loading", "denied", "unavailable", "empty"]) expect(page(state), state).not.toMatch(/Meridian|\$|status reports/);
     expect(page("denied")).toContain("Not found.");
     expect(page("unavailable")).toContain("not answering");
-  });
-
-  it("adds no way in, and asks the backend nothing, where the server did not switch it on", () => {
-    // Outside a Convex provider a query would throw, so drawing nothing here also proves none was made.
-    const entry = <EngineeringOsEntry workspaceId={"w" as Id<"workspaces">} pathname="/app" />;
-    expect(renderToStaticMarkup(entry)).toBe("");
-    expect(renderToStaticMarkup(<EngineeringOsProvider on={false}>{entry}</EngineeringOsProvider>)).toBe("");
   });
 });

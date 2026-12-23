@@ -118,6 +118,15 @@ export const WORKSPACE_TABLES: readonly (readonly [table: TableNames, index: str
   ["engineeringOsTriggers", "by_workspace"],
   ["engineeringOsTransfers", "by_workspace"],
   ["engineeringOsEvents", "by_workspace"],
+  ["engagements", "by_client"],
+  ["engagementLinks", "by_engagement"],
+  ["engagementMilestones", "by_engagement"],
+  ["engagementFiles", "by_engagement"],
+  ["engagementDisclosures", "by_engagement"],
+  ["engineeringOsSources", "by_key"],
+  ["engineeringOsPlans", "by_plan"],
+  ["engineeringOsRuns", "by_plan"],
+  ["engineeringOsAttempts", "by_run"],
   ["agentLifecycles", "by_subject"],
 ];
 
@@ -128,7 +137,7 @@ export const CHILD_TABLES: readonly TableNames[] = ["crmActions", "crmActivities
  * Written only by Engineering OS's own library as someone tries it out. In a synthetic workspace every row in them is
  * invented, so a reset lists them with the seeded ones, counts them in the confirmation and removes them too.
  */
-export const LIBRARY_TABLES: ReadonlySet<TableNames> = new Set<TableNames>(["engineeringOsGrants", "engineeringOsOwners", "engineeringOsWork", "engineeringOsTriggers", "engineeringOsTransfers", "engineeringOsEvents", "agentLifecycles"]);
+export const LIBRARY_TABLES: ReadonlySet<TableNames> = new Set<TableNames>(["engineeringOsGrants", "engineeringOsOwners", "engineeringOsWork", "engineeringOsTriggers", "engineeringOsTransfers", "engineeringOsEvents", "engineeringOsSources", "engineeringOsPlans", "engineeringOsRuns", "engineeringOsAttempts", "engagements", "engagementLinks", "engagementMilestones", "engagementFiles", "engagementDisclosures", "agentLifecycles"]);
 
 /** Left behind by opening pages, granting access and changing the example. History, not content: kept, and reported. */
 export const HISTORY_TABLES: ReadonlySet<TableNames> = new Set<TableNames>(["auditLog", "staffAccessGrants", "memberVisits", "memberPreferences"]);

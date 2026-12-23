@@ -93,6 +93,12 @@ export function classifyProductHost(host: string | null | undefined): ProductHos
   return "unknown";
 }
 
+/** The way between the app and the team's address: its own address in production, the same server everywhere else. */
+export function productLink(product: "app" | "admin", path: string, host: string | null | undefined): string {
+  if (classifyProductHost(host) === "local") return path;
+  return `${product === "app" ? PRODUCTION_APP_ORIGIN : PRODUCTION_ADMIN_ORIGIN}${path}`;
+}
+
 export function resolveSiteOrigin(args: {
   explicit?: string | null;
   nodeEnv?: string | null;

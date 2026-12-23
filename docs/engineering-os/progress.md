@@ -411,3 +411,78 @@ offered no switch. 172 files, 1,481 tests, lint, types, build and the secret sca
 
 **To use it, a person must be enrolled** on the deployment they sign in to: `staffAdmin:enroll`, run by someone with access to
 it. The team's own area also needs two-factor sign-in.
+
+## Engineering OS moves to admin.vistrial.io
+
+The owner's decision, after weighing the app, a new address and admin. Not a numbered phase. See `address.md`.
+
+- `/app/engineering-os/...` became `/admin/os/...`. The old addresses are gone; they only ever opened in development
+- Its own frame and list of pages. The customer app's list has nothing of it, only a link for the team where it is on
+- A person opens a workspace from the page itself, with a reason and an end. Before, they pasted an id on the admin desk
+- `staff.engineeringOsDesk` and `staff.openEngineeringOs` added. No table, field, role or generated file changed
+- Changed with it: outside the team, nobody gets the new layout in development any more, as in production
+
+**Checked** in a browser against a backend on this machine, with an invented sign-in: the app's link, the admin desk,
+opening with and without a proper reason, the example, the library, an agent, a result, refresh and Back; 390, 768 and
+1440 px; a customer is refused and shown nothing; switched off, the desk says so and the app has no link.
+173 files, 1,489 tests, lint, types, build and the secret scan pass. The production build answers 404 for these pages.
+
+**Not checked:** a real Clerk sign-in with a second factor. That needs a person (`isolation.md`, section 5).
+
+**Rollback:** revert the commit. No data to undo.
+
+## Phase 07: Director and controlled delegation
+
+**Done**, as a simulation. See `director.md`. Started from `c072ca8` on `rebuild/engineering-os`, clean. Phases 03 to 06 were
+checked in code first: the switch and grant (`access.ts`), exact versions (`registry.ts`), archive guards
+(`agentLifecycle.ts`), one-time operations (`operations.ts`) and the shell are all there and were reused.
+
+- A typed planner with one tested template, a checked graph, durable runs, a unit ledger and a brief made from its sources
+- New: `convex/engineeringOsDirector.ts`, `convex/lib/engineeringOs/director/`, `src/components/engineering-os/director/`, a page
+  for each plan, and stories. `convex/_generated/api.d.ts` was written by Convex, not by hand
+- Four tables added: sources, plans, runs, attempts. The examples are version 4, so **reset and seed them again**
+- **Support staff no longer see Engineering OS at all**, at the owner's word. They keep the admin desk
+
+| Command | Result |
+|---|---|
+| `npm test`, in two halves | 175 files, 1,562 tests pass |
+| `npm run typecheck`, `npm run lint` | Pass. 0 errors, 11 warnings, as before |
+| `npm run build`, `npm run assert:no-secrets` | Pass. 273 files scanned |
+
+**Checked in a browser** against a backend on this machine, with an invented sign-in: no client chosen, a request it cannot do,
+the plan, the start, the failure, a reload, the retry by keyboard, the brief, a source opened and closed, 6 units, a cancel, a
+revision, and another person opening the address. 390, 768 and 1440 px. No console errors.
+
+**Blocked, not failed:** a real Clerk sign-in with a second factor. Needs a person.
+
+**Decided here:** retry needs enough units for the steps waiting on it too; a run keeps steps and units in one row; Marketer is
+still the brief's Creator. **Rollback and gaps:** `director.md`, sections 8 and 9.
+
+## Phase 08: client engagement workspace
+
+**Done**, on invented records. See `engagements.md`. Started from `bfef1e3` on `rebuild/engineering-os`, clean, right after
+Phase 07. Client checks, lead rules, `projectId` on reviews and proposals, asset versions, storage and exports were read first.
+
+- Engagements with their own id, links to existing records, milestones with judged criteria, a timeline, files, and a preview
+  of what a client could be shown. Director can be asked from inside one
+- New: `convex/engagements.ts`, `convex/engagementFiles.ts`, `convex/lib/engineeringOs/engagements/`,
+  `src/components/engineering-os/engagements/`, `/admin/os/engagements`. `convex/_generated/api.d.ts` was written by Convex
+- Five tables added, and optional fields on events and plans. No existing record is changed, linked or turned into one of these
+- `convex/lib/builders.ts`: an action may say it is allowed in a synthetic workspace. Only the two file actions do
+- The examples are version 5: **reset and seed them again**
+
+| Command | Result |
+|---|---|
+| `npm test`, in two halves | 177 files, 1,609 tests pass |
+| `npm run typecheck`, `npm run lint` | Pass. 0 errors, 11 warnings, as before |
+| `npm run build`, `npm run assert:no-secrets` | Pass. 277 files scanned. With production settings every Engineering OS page answers 404 |
+
+**Checked in a browser** against a backend on this machine, with an invented sign-in: client to engagement, evidence opened and
+closed, a lead refused without a reason and then linked, a file added and downloaded, a brief made and filed, a criterion judged,
+the timeline filtered and reloaded, the preview and its file, the second engagement empty of the first, another person refused,
+and access taken away while a page was open. 390, 768 and 1440 px. No console errors.
+
+**Found and fixed on the way:** Director's history named the client, and is read by people who may not see that client. A panel
+asked the server without end, because a query's name is a new object each time it is written.
+
+**Blocked, not failed:** a real Clerk sign-in with a second factor. Needs a person. **Rollback and gaps:** `engagements.md`.

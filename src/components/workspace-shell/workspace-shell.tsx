@@ -9,7 +9,7 @@ import { ThemeToggle } from "@/components/app/theme-toggle";
 import { VistrialMark } from "@/components/brand/vistrial-mark";
 import { BalanceNotice } from "@/components/billing/balance-notice";
 import { AskButton, LiveChatPanel, useChatPanel } from "@/components/chat/side-panel";
-import { useEngineeringOsCapability, useEngineeringOsOn } from "@/components/engineering-os/entry";
+import { EngineeringOsLink } from "@/components/engineering-os/entry";
 import { BookOpen, MenuIcon, PanelLeftIcon, RotateCcw, Search } from "@/components/icons";
 import { ClientPicker } from "@/components/shell/client-picker";
 import { LiveSearchResults, SidebarSearch, type HomeOverview } from "@/components/shell/journey-sidebar";
@@ -78,7 +78,8 @@ export type ShellFrameProps = {
   /** Organization and client, at the top of the sidebar and the drawer. */
   scope: (onNavigate?: () => void) => ReactNode;
   foot: (onNavigate?: () => void) => ReactNode;
-  search: (trigger: (open: () => void) => ReactNode) => ReactNode;
+  /** The customer app's search. Missing where there is nothing of that kind to find. */
+  search?: (trigger: (open: () => void) => ReactNode) => ReactNode;
   client: string | null;
   aside?: ReactNode;
   children: ReactNode;
@@ -129,7 +130,7 @@ export function ShellFrame({ groups, pathname, scope, foot, search, client, asid
             <p className="min-w-0 truncate text-sm font-medium text-strong max-sm:sr-only">{place}</p>
             {client ? <p className="min-w-0 truncate rounded-md bg-(--shell-select) px-2 py-0.5 text-[13px] text-(--shell-accent)">{client}</p> : null}
             <div className="ml-auto flex shrink-0 items-center gap-1.5">
-              {search((open) => (
+              {search?.((open) => (
                 <Button variant="ghost" className="max-sm:size-11 max-sm:px-0" aria-label="Search sessions and reports" onClick={open}>
                   <Search aria-hidden className="size-4.5" />
                   <span className="max-sm:hidden">Search</span>
@@ -161,9 +162,7 @@ export function WorkspaceShellLayout({ agents, children }: { agents: RailAgent[]
   const workspaceId: Id<"workspaces"> | null = shell?.workspaceId ?? null;
   const overview = useQuery(api.home.overview, workspaceId ? { workspaceId } : "skip");
   const { choose } = useLayoutChoice();
-  // Asked only where Engineering OS is switched on. In production nothing about it is asked for or drawn.
-  const engineeringOs = useEngineeringOsCapability(useEngineeringOsOn() ? workspaceId : null);
-  const groups = useMemo(() => navigation({ agents, engineeringOs, counts: { dashboard: overview?.waiting.total, briefing: overview?.nav.briefing, tasks: overview?.nav.tasks } }), [agents, engineeringOs, overview?.waiting.total, overview?.nav.briefing, overview?.nav.tasks]);
+  const groups = useMemo(() => navigation({ agents, counts: { dashboard: overview?.waiting.total, briefing: overview?.nav.briefing, tasks: overview?.nav.tasks } }), [agents, overview?.waiting.total, overview?.nav.briefing, overview?.nav.tasks]);
   const name = overview?.workspaceName ?? "Your business";
   return (
     <ShellFrame
@@ -179,6 +178,7 @@ export function WorkspaceShellLayout({ agents, children }: { agents: RailAgent[]
       foot={(onNavigate) => (
         <>
           <Knowledge overview={overview} onNavigate={onNavigate} />
+          <EngineeringOsLink className="shell-row" onNavigate={onNavigate} />
           {choose ? (
             <button type="button" className="shell-row w-full" onClick={() => choose("older")}>
               <RotateCcw aria-hidden className="size-4.5 shrink-0" />

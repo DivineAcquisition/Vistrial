@@ -4,20 +4,18 @@ import { describe, expect, it } from "vitest";
 
 import { STORY_AGENTS } from "@/app/dev/journey-sidebar/fixtures";
 import { MAIN_ITEMS, agentTabs } from "./journey";
-import { LEFT_OUT, LIBRARY_PATH, currentItem, navigation, type NavItem } from "./navigation";
+import { ENGINEERING_OS_PATH, LEFT_OUT, LIBRARY_PATH, currentItem, navigation, osNavigation, type NavItem } from "./navigation";
 
 const APP = join(process.cwd(), "src/app/(product)/app");
-const on = navigation({ agents: STORY_AGENTS, engineeringOs: true });
-const off = navigation({ agents: STORY_AGENTS, engineeringOs: false });
+const on = navigation({ agents: STORY_AGENTS });
+const os = osNavigation();
 const flat = (groups: typeof on): NavItem[] => groups.flatMap((group) => group.items.flatMap((item) => [item, ...(item.children ?? [])]));
 const at = (path: string, groups = on) => currentItem(groups, path)?.item.id;
 
 describe("the workspace navigation", () => {
   it("has its groups in order, and draws none that is empty", () => {
-    expect(on.map((group) => group.id)).toEqual(["primary", "management", "growth", "consulting", "intelligence"]);
-    expect(off.map((group) => group.id)).toEqual(["primary", "management", "growth", "intelligence"]);
+    expect(on.map((group) => group.id)).toEqual(["primary", "management", "growth", "intelligence"]);
     expect(on[0].items.map((item) => item.label)).toEqual(["Dashboard", "Approvals & briefing", "Tasks", "Calendar"]);
-    expect(on[1].items[0].label).toBe("Agents & Skills");
   });
 
   it("goes only to pages that exist, each once", () => {
@@ -43,15 +41,17 @@ describe("the workspace navigation", () => {
     for (const agent of STORY_AGENTS.filter((row) => row.status === "live")) for (const tab of agentTabs(agent)) expect(offered.has(tab.href), tab.href).toBe(true);
   });
 
-  it("hides Engineering OS from someone the server says no to", () => {
-    expect(flat(off).some((item) => item.href.startsWith("/app/engineering-os"))).toBe(false);
+  it("keeps Engineering OS and the app apart", () => {
+    expect(flat(on).filter((item) => !/^\/app(\/|$)/.test(item.href))).toEqual([]);
+    expect(flat(os).filter((item) => !item.href.startsWith(ENGINEERING_OS_PATH))).toEqual([]);
+    for (const { href } of flat(os)) expect(existsSync(join(APP, "..", href, "page.tsx")), href).toBe(true);
   });
 
   it("marks one place at a time, for nested pages, old addresses and pages with no row", () => {
     expect(at("/app")).toBe("dashboard");
-    expect(at(LIBRARY_PATH)).toBe("library");
-    expect(at(`${LIBRARY_PATH}/agents/growth-architect`)).toBe("library");
-    expect(at("/app/engineering-os")).toBe("engagement");
+    expect(at(LIBRARY_PATH, os)).toBe("library");
+    expect(at(`${LIBRARY_PATH}/agents/growth-architect`, os)).toBe("library");
+    expect(at(ENGINEERING_OS_PATH, os)).toBe("engagement");
     expect(at("/app/agents/growth-architect")).toBe("growth-architect");
     expect(at("/app/agents/growth-architect/work/research/abc")).toBe("growth-architect:research");
     expect(at("/app/agents/sales-conversion/work/calendar")).toBe("calendar");
@@ -64,6 +64,6 @@ describe("the workspace navigation", () => {
 
   it("offers no calendar when Dealmaker is not live", () => {
     const planned = STORY_AGENTS.map((agent) => (agent.slug === "sales-conversion" ? { ...agent, status: "planned" as const } : agent));
-    expect(flat(navigation({ agents: planned, engineeringOs: true })).some((item) => item.id === "calendar" || item.id === "sales-conversion")).toBe(false);
+    expect(flat(navigation({ agents: planned })).some((item) => item.id === "calendar" || item.id === "sales-conversion")).toBe(false);
   });
 });

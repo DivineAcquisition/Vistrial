@@ -14,6 +14,7 @@ import type { LifecycleKind, LifecycleState } from "./lib/agentLifecycle";
 import { ADVISOR_CONTRACTS } from "./lib/engineeringOs/advisorContracts";
 import { CHANNEL_SKILL, type PlanOutput } from "./lib/engineeringOs/channelPlan";
 import { EXAMPLE_SKILL } from "./lib/engineeringOs/contracts";
+import { isSimulated } from "./lib/engineeringOs/director/shapes";
 import { NEXT, TIDY_BATCH } from "./lib/engineeringOs/lifecycle";
 import { registryProblems, REGISTRY } from "./lib/engineeringOs/registry";
 import { CAREFUL_PLANNER, CLICK_COUNTER } from "./lib/engineeringOs/testDoubles";
@@ -58,7 +59,7 @@ async function message(work: Promise<unknown>) {
   throw new Error("expected a refusal");
 }
 
-/** Dana operates, Rio reads, Sol works elsewhere. */
+/** Dana operates, Rio is on support, Sol works elsewhere. */
 async function world() {
   const t = makeTester();
   const own: Record<string, Id<"workspaces">> = {};
@@ -86,7 +87,7 @@ async function world() {
     const revision = (await rows("agentLifecycles")).find((row) => row.kind === kind && row.key === key)!.revision;
     return dana.mutation(api.engineeringOsLibrary.review, { workspaceId, operationId: op(), kind, key, note: "Looked at it", expectedRevision: revision });
   };
-  const rows = <T extends "agentLifecycles" | "engineeringOsWork" | "engineeringOsTriggers" | "engineeringOsTransfers" | "engineeringOsOwners" | "engineeringOsEvents" | "engineeringOsGrants">(table: T) => t.run((ctx) => ctx.db.query(table).collect());
+  const rows = <T extends "agentLifecycles" | "engineeringOsWork" | "engineeringOsTriggers" | "engineeringOsTransfers" | "engineeringOsOwners" | "engineeringOsEvents" | "engineeringOsGrants">(table: T) => t.run(async (ctx) => (await ctx.db.query(table).collect()).filter((row) => !("engagementId" in row)));
   const enqueue = async (roleId = STRATEGIST, skillSlug = CHANNEL_SKILL, file = true) => dana.mutation(api.engineeringOsLibrary.runExample, { workspaceId, roleId, skillSlug, version: 1, file });
   const queued = async (roleId?: string, skillSlug?: string, file?: boolean) => {
     const made = await enqueue(roleId, skillSlug, file);
@@ -116,7 +117,7 @@ async function world() {
     return dana.mutation(api.engineeringOsLibrary.reverse, { workspaceId, operationId: op(), transferId, expectedOwnerRevision: revision, reason: "Back again" });
   };
   const owner = async () => (await dana.query(api.engineeringOsLibrary.skill, { workspaceId, key: PLAN_KEY })).owner.id;
-  const uses = async () => (await rows("engineeringOsGrants")).filter((row) => row.workspaceId === workspaceId).map((row) => `${row.roleId}:${row.state}`).sort();
+  const uses = async () => (await rows("engineeringOsGrants")).filter((row) => row.workspaceId === workspaceId && !isSimulated(row.skillSlug)).map((row) => `${row.roleId}:${row.state}`).sort();
   return { t, own, workspaceId, harborline, grantId, dana, rio: t.withIdentity(person("rio")), sol: t.withIdentity(person("sol")), op, preview, move, review, rows, enqueue, queued, work, settle, start, compare, approve, done, reverse, owner, uses };
 }
 type World = Awaited<ReturnType<typeof world>>;
@@ -645,14 +646,21 @@ describe("who may", () => {
     ];
   };
 
-  it("a reader sees the library and its history, without reasons or actions, and can change nothing", async () => {
+  it("support staff see nothing of it and can change nothing, whatever else they were given", async () => {
+    const w = await world();
+    for (const [name, ask] of asks(w)) expect(await message(ask(w.rio)), name).toBe(NOT_FOUND);
+    for (const ask of [w.rio.query(api.engineeringOsLibrary.agent, { workspaceId: w.workspaceId, roleId: STRATEGIST }), w.rio.query(api.engineeringOsLibrary.skill, { workspaceId: w.workspaceId, key: PLAN_KEY })]) expect(await message(ask)).toBe(NOT_FOUND);
+  });
+
+  it("someone who may only look sees it without actions", async () => {
     const w = await world();
     await w.move(STRATEGIST, "archived");
-    const seen = await w.rio.query(api.engineeringOsLibrary.agent, { workspaceId: w.workspaceId, roleId: STRATEGIST });
-    expect(seen).toMatchObject({ operator: false, state: "archived", moves: [], work: [{ reason: null }, { reason: null }], triggers: [{ state: "paused", reason: null }] });
-    expect(await w.rio.query(api.engineeringOsLibrary.skill, { workspaceId: w.workspaceId, key: "offer-intelligence@1" })).toMatchObject({ toolNames: [], tools: 3, targets: [] });
-    expect((await w.rio.query(api.engineeringOsLibrary.output, { workspaceId: w.workspaceId, workId: seen.work[0].id })).output).toBeTruthy();
-    for (const [name, ask] of asks(w)) expect(await message(ask(w.rio)), name).toBe(NOT_FOUND);
+    await w.t.run(async (ctx) => {
+      const row = await ctx.db.query("members").withIndex("by_workspace_user", (q) => q.eq("workspaceId", w.workspaceId).eq("userId", "dana")).unique();
+      await ctx.db.patch(row!._id, { role: "viewer" });
+    });
+    expect(await w.dana.query(api.engineeringOsLibrary.agent, { workspaceId: w.workspaceId, roleId: STRATEGIST })).toMatchObject({ operator: false, state: "archived", moves: [], triggers: [{ state: "paused", reason: null }] });
+    expect(await w.dana.query(api.engineeringOsLibrary.skill, { workspaceId: w.workspaceId, key: "offer-intelligence@1" })).toMatchObject({ toolNames: [], tools: 3, targets: [] });
   });
 
   it("strangers, another workspace, an ordinary one, and an ended grant get nothing at all", async () => {
@@ -708,11 +716,11 @@ describe("the library", () => {
     const look = { target: LOCAL, fixture: "meridian" as const };
     const shown = await w.t.mutation(internal.engineeringOsFixtures.reset, look);
     if (shown.state !== "preview") throw new Error(JSON.stringify(shown));
-    expect(shown.confirmation).not.toBe("remove 18 meridian records");
-    expect(await w.t.mutation(internal.engineeringOsFixtures.reset, { ...look, confirm: "remove 18 meridian records" })).toMatchObject({ state: "refused" });
+    expect(shown.confirmation).not.toBe("remove 59 meridian records");
+    expect(await w.t.mutation(internal.engineeringOsFixtures.reset, { ...look, confirm: "remove 59 meridian records" })).toMatchObject({ state: "refused" });
     expect(await w.t.mutation(internal.engineeringOsFixtures.reset, { ...look, confirm: shown.confirmation })).toMatchObject({ state: "removed" });
     for (const table of ["engineeringOsWork", "engineeringOsGrants", "engineeringOsTransfers", "engineeringOsOwners", "engineeringOsEvents"] as const) expect((await w.rows(table)).filter((row) => row.workspaceId === w.workspaceId), table).toEqual([]);
-    expect((await w.rows("engineeringOsGrants")).filter((row) => row.workspaceId === w.harborline)).toHaveLength(3);
+    expect((await w.rows("engineeringOsGrants")).filter((row) => row.workspaceId === w.harborline && !isSimulated(row.skillSlug))).toHaveLength(3);
   });
 
   it("changes nothing in ordinary organizations or the shared catalog", async () => {

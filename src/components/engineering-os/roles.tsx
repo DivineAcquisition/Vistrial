@@ -6,7 +6,7 @@ import { ChevronDown } from "@/components/icons";
 import { Panel } from "@/components/ui/panel";
 import { StatusBadge } from "@/components/ui/status-badge";
 import type { api } from "../../../convex/_generated/api";
-import { LIBRARY_PATH } from "./entry";
+import { LIBRARY_PATH } from "@/lib/shell/navigation";
 
 export type RoleList = FunctionReturnType<typeof api.engineeringOs.registry>;
 type Role = RoleList["roles"][number];

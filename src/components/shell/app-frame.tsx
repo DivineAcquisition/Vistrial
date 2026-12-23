@@ -54,7 +54,7 @@ function LiveFrame({ children }: { children: React.ReactNode }) {
 function TeamFrame({ children }: { children: React.ReactNode }) {
   const mine = useQuery(api.organizations.mine, {});
   return (
-    <LayoutChoiceProvider team={mine?.team}>
+    <LayoutChoiceProvider team={mine?.team} engineeringOs={mine?.engineeringOs}>
       <AuthedFrame>{children}</AuthedFrame>
     </LayoutChoiceProvider>
   );

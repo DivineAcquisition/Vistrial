@@ -199,7 +199,7 @@ export function signedInMutation<V extends AnyValidators, R>(def: {
 type ActionAccess = { userId: string; workspaceId: Id<"workspaces">; role: Role };
 
 function actionFor<V extends AnyValidators, R>(
-  def: { args: V; handler: (ctx: ActionCtx & ActionAccess, args: ObjectType<V>) => Promise<R> },
+  def: { args: V; syntheticToo?: boolean; handler: (ctx: ActionCtx & ActionAccess, args: ObjectType<V>) => Promise<R> },
   viewerToo: boolean,
 ): RegisteredAction<"public", WorkspaceArgs<V>, Promise<R>> {
   return action({
@@ -212,7 +212,7 @@ function actionFor<V extends AnyValidators, R>(
       const stored: { role: string; archived: boolean; synthetic: boolean } | null = await ctx.runQuery(internal.access.memberRole, { workspaceId, userId: identity.subject });
       if (!stored) notFound();
       // An action can reach a provider even when it only refreshes, so none runs in a synthetic organization.
-      if (stored.synthetic) throw userError(SYNTHETIC_WORDS, "not_allowed");
+      if (stored.synthetic && !def.syntheticToo) throw userError(SYNTHETIC_WORDS, "not_allowed");
       const role = roleOf(stored.role);
       if (!viewerToo && role === "viewer") notAllowed();
       // An action that changes or starts something is refused in an archived organization; one that only reads is not.
@@ -225,6 +225,8 @@ function actionFor<V extends AnyValidators, R>(
 /** An action in an organization: its members only, and not a Viewer. Handlers still check for Admin or Owner where they need one. */
 export function memberAction<V extends AnyValidators, R>(def: {
   args: V;
+  /** True only for one that keeps or reads a file of a synthetic engagement, and reaches nothing else. */
+  syntheticToo?: boolean;
   handler: (ctx: ActionCtx & ActionAccess, args: ObjectType<V>) => Promise<R>;
 }) {
   return actionFor(def, false);
@@ -233,9 +235,20 @@ export function memberAction<V extends AnyValidators, R>(def: {
 /** An action that only reads or refreshes, so a Viewer may run it too. */
 export function viewerAction<V extends AnyValidators, R>(def: {
   args: V;
+  syntheticToo?: boolean;
   handler: (ctx: ActionCtx & ActionAccess, args: ObjectType<V>) => Promise<R>;
 }) {
   return actionFor(def, true);
+}
+
+/**
+ * The caller's membership inside an internal function an action has called. Convex passes the caller's identity on, so this is
+ * read from records again and never taken from the action's arguments.
+ */
+export async function memberIn<C extends QueryCtx | MutationCtx>(ctx: C, workspaceId: Id<"workspaces">): Promise<C & MemberAccess> {
+  const access = await requireMember(ctx, workspaceId);
+  const clients = await clientScopeFor(ctx, access.member);
+  return { ...ctx, db: guardDb(ctx.db, clients), ...access, role: roleOf(access.member.role), clients } as unknown as C & MemberAccess;
 }
 
 export function staffQuery<V extends AnyValidators, R>(def: {

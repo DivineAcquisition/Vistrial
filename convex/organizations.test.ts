@@ -129,7 +129,7 @@ describe("accounts and organizations", () => {
     // Not on the Vistrial team until enrolled, and being on it adds no organization.
     expect(mine.team).toBe(false);
     await t.run((ctx) => ctx.db.insert("staff", { userId: "nora", role: "platform_admin" }));
-    expect(await owner.query(api.organizations.mine, {})).toEqual({ ...mine, team: true });
+    expect(await owner.query(api.organizations.mine, {})).toEqual({ ...mine, team: true, engineeringOs: true });
     // One organization and nobody else: exactly what a workspace was.
     expect(await owner.query(api.workspace.mine, {})).toMatchObject({ workspaceId, role: "owner" });
   });

@@ -207,6 +207,8 @@ export const agent = workspaceQuery({
       needs: what.role.needs,
       handsBack: what.role.handsBack,
       /** The phase that builds it, for one with nothing of its own to run. */
+      /** It plans and runs simulations here (convex/engineeringOsDirector.ts). That makes nothing of it real. */
+      simulates: what.key === "director",
       plannedFor: row.readiness === "product" || row.double ? null : what.role.phase,
       /** Its own pages in the product, when it has them. */
       home: row.readiness === "product" ? (what.role.agentSlug ?? null) : null,

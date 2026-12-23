@@ -15,12 +15,12 @@ import { FIXTURE_VERSION } from "./fixtures";
 type Ctx = Pick<QueryCtx | MutationCtx, "db">;
 
 /**
- * Each is asked for by name, so they can be given out separately later. Today the Vistrial team has two roles: one
- * reads, the other does everything. archive: archive, retire or switch off. activate: make active or experimental.
+ * Each is asked for by name, so they can be given out separately later. Today a Platform Admin does everything. Support
+ * staff help customers with their accounts, and nothing here is theirs to see (the owner's decision, 2026-12-23). archive: archive, retire or switch off. activate: make active or experimental.
  */
 const EVERYTHING = ["read", "review", "request", "dispatch", "archive", "restore", "activate", "share", "transfer"] as const;
 export type EngineeringOsAction = (typeof EVERYTHING)[number];
-const MAY: Record<Doc<"staff">["role"], readonly EngineeringOsAction[]> = { platform_admin: EVERYTHING, service_team: ["read"] };
+const MAY: Record<Doc<"staff">["role"], readonly EngineeringOsAction[]> = { platform_admin: EVERYTHING, service_team: [] };
 
 export type Denial =
   | EnvironmentDenial
@@ -73,7 +73,7 @@ export async function engineeringOsDecision(
     .query("staff")
     .withIndex("by_user", (q) => q.eq("userId", input.userId))
     .unique();
-  if (!staff) return deny("not_staff");
+  if (!staff || !MAY[staff.role].length) return deny("not_staff");
   const now = Date.now();
   const grants = await ctx.db
     .query("staffAccessGrants")

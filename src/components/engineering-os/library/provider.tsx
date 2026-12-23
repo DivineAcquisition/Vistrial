@@ -7,6 +7,7 @@ import { createContext, useContext, useMemo, useState, type ReactNode } from "re
 import { useConvexReady } from "@/components/providers/convex-ready";
 import { useWorkspaceShell } from "@/components/shell/shell-context";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { readUserError } from "@/lib/errors/user-error";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
@@ -70,6 +71,10 @@ export function Retry({ children }: { children: (retry: () => void) => ReactNode
   return <Again key={`${pathname}:${attempt}`}>{children(() => setAttempt((count) => count + 1))}</Again>;
 }
 const Again = ({ children }: { children: ReactNode }) => children;
+
+export const newId = () => crypto.randomUUID();
+
+export const Gone = ({ action }: { action?: ReactNode }) => <EmptyState bare kind="permission" title="Not found." detail="There is nothing here that you can open." action={action} />;
 
 export function Failed({ onRetry }: { onRetry: () => void }) {
   return (

@@ -12,6 +12,9 @@ describe("load order", () => {
     ["the role registry", () => import("./lib/engineeringOs/registry")],
     ["the Engineering OS functions", () => import("./engineeringOs")],
     ["the Agents and Skills library", () => import("./engineeringOsLibrary")],
+    ["Director", () => import("./engineeringOsDirector")],
+    ["the engagements", () => import("./engagements")],
+    ["the engagement files", () => import("./engagementFiles")],
     ["the schema", () => import("./schema")],
   ])("every tool has its code when %s load first", async (_, load) => {
     vi.resetModules();

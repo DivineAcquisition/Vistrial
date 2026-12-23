@@ -3,8 +3,8 @@
 Built in Phase 03. Engineering OS is **off everywhere unless someone turns it on for one development deployment**,
 and it can only ever show invented data. Production refuses it whatever is set.
 
-- Page: `/app/engineering-os` (`src/app/(product)/app/engineering-os/page.tsx`)
-- Way in: one Library row in the sidebar, drawn only for people the backend says may open it
+- Page: `/admin/os`, on the team's address (`address.md`)
+- Way in: a row on the admin desk, and a link in the app's sidebar for the Vistrial team
 - Screenshots without signing in: `/dev/engineering-os?state=operator` (development server only)
 
 ## 1. Who gets in
@@ -18,7 +18,7 @@ Every row must hold, on every call. Anyone refused sees only "Not found."
 | 3 | `ENGINEERING_OS_DEPLOYMENT` is this deployment's own address | Convex setting, compared with row 1 | `pair_mismatch` |
 | 4 | The workspace carries the seed's marker, at this version, and is not archived | `workspaces.synthetic` | `workspace_not_synthetic`, `fixture_version`, `workspace_archived` |
 | 5 | The person is an active member, and active on its account | `members`, `accountMembers` | `not_a_member`, `not_on_account` |
-| 6 | The person is enrolled staff, with a second factor on this session | `staff`, the session | `not_staff` |
+| 6 | The person is a Platform Admin, with a second factor on this session. Support staff are not let in | `staff`, the session | `not_staff` |
 | 7 | The person has an open staff grant for this workspace: logged, with a reason, 1 to 72 hours | `staffAccessGrants` | `no_open_grant` |
 | 8 | The record is in this workspace, for a client they are assigned to | The client guard | `record_not_here`, `client_not_visible` |
 | 9 | To **change** the example: staff role `platform_admin` | `staff.role` | `not_an_operator` |
@@ -81,12 +81,12 @@ npx convex run engineeringOsFixtures:reset   '{"target":"<target>","fixture":"me
 |---|---|---|
 | For | The page | The isolation check. Nobody can sign in to it |
 | Records, operator only | 8 | 8 |
-| Records, operator and reader | 11 | 8 |
+| Records, operator and reader | 59 | 23 |
 
 - `reader` is optional. Both people must already belong to an ordinary organization on that deployment.
 - **Seeding twice** changes nothing and answers `unchanged`.
-- **Reset only previews.** It lists each record and gives a confirmation such as `remove 18 meridian records`. Run it
-  again with `"confirm":"remove 18 meridian records"` to remove exactly those. A second time removes 0.
+- **Reset only previews.** It lists each record and gives a confirmation such as `remove 59 meridian records`. Run it
+  again with `"confirm":"remove 59 meridian records"` to remove exactly those. A second time removes 0.
 - **Reset refuses** when a record moved, is missing or was added by someone, or when the marker does not match. It
   never goes by name.
 - **Kept on purpose:** the audit log, staff grants, and when people last visited. The preview lists them.
@@ -116,11 +116,10 @@ sign-in needs Clerk.
    `development`, `ENGINEERING_OS_DEPLOYMENT` = that deployment's address.
 4. Put the same two lines in `.env.local`, next to the development keys. Restart `npm run dev`.
 5. Once: `npx convex run staffAdmin:enroll '{"userId":"<your user id>","role":"platform_admin"}'`
-6. Seed with your user id as `operator`. Copy Meridian's `workspaceId` from the answer.
-7. Open `/admin`, paste it, give a reason and create the grant.
-8. Open `/app`, choose **Engineering OS demo (synthetic)** in the organization menu, then **Engineering OS** in the
-   sidebar. Press **Mark as reviewed** and reload: it stays.
-9. Choose your own organization: the row is gone, and the address says "Not found."
+6. Seed with your user id as `operator`.
+7. Open `/admin` and choose **Engineering OS**. Say what you are working on and press **Open for 4 hours**.
+8. The example shows. Press **Mark as reviewed** and reload: it stays.
+9. Sign in as someone who is not on the team and open `/admin/os`: "Not found."
 
 Neither setting is a secret. Never paste a key into a chat or this repository.
 

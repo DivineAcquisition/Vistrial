@@ -13,6 +13,7 @@ import { CATALOG } from "./catalog";
 import { ADVISOR_CONTRACTS } from "./lib/engineeringOs/advisorContracts";
 import { CHANNEL_SKILL } from "./lib/engineeringOs/channelPlan";
 import { EFFECTS, EXAMPLE_SKILL, STARTERS, inputProblem, outputProblem, type SkillContract } from "./lib/engineeringOs/contracts";
+import { isSimulated } from "./lib/engineeringOs/director/shapes";
 import { WORK_SUBJECT, eligibilityOf, mayRunWork, queueWork, type WorkRequest } from "./lib/engineeringOs/eligibility";
 import { PLANNED_CONTRACTS } from "./lib/engineeringOs/plannedContracts";
 import { REGISTRY, findRole, legacyOnly, registryProblems, roleStatus, type Registry } from "./lib/engineeringOs/registry";
@@ -83,7 +84,7 @@ const counting = (w: World, more: Partial<WorkRequest> = {}): WorkRequest => ({
 const ask = (w: World, more: Partial<WorkRequest> = {}, registry?: Registry) => w.t.run((ctx) => eligibilityOf(ctx, counting(w, more), registry));
 const setGrant = (w: World, roleId: string, state: "enabled" | "disabled") =>
   w.t.run(async (ctx) => {
-    const row = await ctx.db.query("engineeringOsGrants").withIndex("by_binding", (q) => q.eq("workspaceId", w.meridian).eq("roleId", roleId)).unique();
+    const row = await ctx.db.query("engineeringOsGrants").withIndex("by_binding", (q) => q.eq("workspaceId", w.meridian).eq("roleId", roleId).eq("skillSlug", EXAMPLE_SKILL)).unique();
     await ctx.db.patch(row!._id, { state });
   });
 
@@ -202,9 +203,7 @@ describe("what the page is given", () => {
     // No prompt, tool or grant leaves the server.
     expect(JSON.stringify(roles)).not.toMatch(/"(tools|system|prompt|handler|startedBy|changedBy)"|cr\.save|web\.search/);
 
-    const read = await w.rio.query(api.engineeringOs.registry, { workspaceId: w.meridian });
-    expect(read.roles.map((role) => role.name)).toEqual(roles.map((role) => role.name));
-    expect(read.roles.flatMap((role) => role.skills.map((skill) => skill.reason)).filter(Boolean)).toEqual([]);
+    expect(await message(w.rio.query(api.engineeringOs.registry, { workspaceId: w.meridian }))).toBe(NOT_FOUND);
   });
 
   it("shows nobody else anything: other people, another workspace, an ordinary one, or with the switch off", async () => {
@@ -249,11 +248,11 @@ describe("whether one piece of work may run", () => {
     expect(await everything(w.t)).toEqual(before);
   });
 
-  it("tells a reader only that they may look", async () => {
+  it("tells support staff nothing", async () => {
     const w = await world();
     const args = { workspaceId: w.meridian, roleId: "inspector", skillSlug: EXAMPLE_SKILL, version: 1, fixtureId: w.example._id, payload: { clientId: w.example.clientId, statuses: [] } };
-    expect(await w.rio.query(api.engineeringOs.eligibility, args)).toEqual({ canView: true, canRequest: false, canExecute: false, reason: null });
-    expect((await ask(w, { userId: "rio" })).reason).toBe("not_an_operator");
+    expect(await message(w.rio.query(api.engineeringOs.eligibility, args))).toBe(NOT_FOUND);
+    expect((await ask(w, { userId: "rio" })).reason).toBe("not_staff");
   });
 
   it.each<[string, Partial<WorkRequest>, string]>([
@@ -517,7 +516,8 @@ describe("the ordinary product beside the registry", () => {
     const seed = () => t.mutation(internal.engineeringOsFixtures.seed, { target: LOCAL, operator: "dana", reader: "rio" });
     const states = (await Promise.all([seed(), seed(), seed()])).map((row) => row.state);
     expect(states.sort()).toEqual(["seeded", "unchanged", "unchanged"]);
-    const grants = await t.run((ctx) => ctx.db.query("engineeringOsGrants").collect());
+    // Director's own pretend skills are counted in engineeringOsDirector.test.ts.
+    const grants = (await t.run((ctx) => ctx.db.query("engineeringOsGrants").collect())).filter((row) => !isSimulated(row.skillSlug));
     expect(grants.map((row) => `${row.roleId}:${row.skillSlug}@${row.version}:${row.state}`).sort()).toEqual([...Array(2).fill(`director:${EXAMPLE_SKILL}@1:enabled`), ...Array(2).fill(`growth-architect:${CHANNEL_SKILL}@1:enabled`), ...Array(2).fill(`inspector:${EXAMPLE_SKILL}@1:enabled`)]);
   });
 

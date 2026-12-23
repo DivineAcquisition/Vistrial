@@ -2,8 +2,6 @@
 
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
-import { useEngineeringOsOn } from "@/components/engineering-os/entry";
-
 const STORE = "vistrial.team-layout.v1";
 type Stored = "new" | "older" | null;
 
@@ -24,19 +22,18 @@ function write(value: Stored) {
   }
 }
 
-export type LayoutChoice = { workspace: boolean; /** Set for the Vistrial team, who may go back to the older layout. */ choose: ((next: "new" | "older") => void) | null };
-const LayoutContext = createContext<LayoutChoice | null>(null);
+export type LayoutChoice = { workspace: boolean; /** Set for the Vistrial team, who may go back to the older layout. */ choose: ((next: "new" | "older") => void) | null; /** Whether to show the way to Engineering OS, as the server answers it. */ engineeringOs: boolean };
+const CUSTOMER: LayoutChoice = { workspace: false, choose: null, engineeringOs: false };
+const LayoutContext = createContext<LayoutChoice>(CUSTOMER);
 
 /**
- * Which layout this person gets: the workspace shell for the Vistrial team (and wherever Engineering OS is switched on),
- * the older one for everyone else. It is only how the app is laid out. It opens nothing: every page and function still
- * checks who is asking, and Engineering OS itself stays off in production.
+ * Which layout this person gets in the app: the workspace shell for the Vistrial team, the older one for everyone else.
+ * It is only how the app is laid out. It opens nothing: every page and function still checks who is asking.
  *
  * `team` is the server's answer, undefined until it comes. Until then the last answer in this browser is used, so
  * nobody sees one layout and then the other.
  */
-export function LayoutChoiceProvider({ team, children }: { team: boolean | undefined; children: ReactNode }) {
-  const os = useEngineeringOsOn();
+export function LayoutChoiceProvider({ team, engineeringOs = false, children }: { team: boolean | undefined; engineeringOs?: boolean; children: ReactNode }) {
   const [stored, setStored] = useState<Stored>(() => (typeof window === "undefined" ? null : read()));
   const isTeam = team ?? stored !== null;
   useEffect(() => {
@@ -45,22 +42,20 @@ export function LayoutChoiceProvider({ team, children }: { team: boolean | undef
     else if (read() === null) write("new");
   }, [team]);
   const value = useMemo<LayoutChoice>(
-    () => ({
-      workspace: os || (isTeam && stored !== "older"),
-      choose:
-        isTeam && !os
-          ? (next) => {
+    () =>
+      isTeam
+        ? {
+            workspace: stored !== "older",
+            choose: (next) => {
               write(next);
               setStored(next);
-            }
-          : null,
-    }),
-    [os, isTeam, stored],
+            },
+            engineeringOs,
+          }
+        : CUSTOMER,
+    [isTeam, stored, engineeringOs],
   );
   return <LayoutContext.Provider value={value}>{children}</LayoutContext.Provider>;
 }
 
-export function useLayoutChoice(): LayoutChoice {
-  const os = useEngineeringOsOn();
-  return useContext(LayoutContext) ?? { workspace: os, choose: null };
-}
+export const useLayoutChoice = (): LayoutChoice => useContext(LayoutContext);

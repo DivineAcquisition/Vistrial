@@ -4,23 +4,20 @@ import { useMutation, useQueries } from "convex/react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, type ReactNode } from "react";
 
-import { EmptyState } from "@/components/ui/empty-state";
 import { describeError } from "@/lib/errors/user-error";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
+import { DirectorDesk } from "../director/screen";
 import { transferPath } from "./filters";
 import { AgentPanel, ChangeReview, ItemHeader, PanelSkeleton, Receipt, SimpleStep, SkillPanel, type Step } from "./panels";
-import { Failed, isRefusal } from "./provider";
+import { Failed, Gone, isRefusal, newId } from "./provider";
 import { STATE, plural, reasonWords, type AgentDetail, type Preview, type SkillDetail } from "./words";
 
 export type Item = { kind: "agent" | "skill"; id: string };
 
 export const STALE_WORDS = "This changed since you looked. Read it again, then confirm.";
-export const newId = () => crypto.randomUUID();
 /** Failures the server returns rather than throws, in words. Null when it was done. */
 export const refusal = (result: { outcome: string; blockers?: string[]; problems?: string[] }) => (result.outcome === "stale" ? STALE_WORDS : result.outcome === "blocked" || result.outcome === "failed" ? [...(result.blockers ?? []), ...(result.problems ?? [])].join(" ") : null);
-
-export const Gone = ({ action }: { action?: ReactNode }) => <EmptyState bare kind="permission" title="Not found." detail="There is nothing here that you can open." action={action} />;
 
 /**
  * One agent or skill, with everything that can be asked of it. The side panel and the full page are this same thing:
@@ -119,6 +116,7 @@ export function ItemView({ workspaceId, item, page = false, frame, onRetry }: { 
     return item.kind === "agent" ? (
       <AgentPanel
         page={page}
+        lead={(detail as AgentDetail).simulates && (detail as AgentDetail).state !== "archived" ? <DirectorDesk workspaceId={workspaceId} onRetry={onRetry} /> : null}
         data={detail as AgentDetail}
         onStep={go}
         onRun={(skillSlug, version) => {

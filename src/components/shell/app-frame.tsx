@@ -9,6 +9,7 @@ import { RedirectToSignIn } from "@/components/auth/redirect-to-sign-in";
 import { FreeSessionFlow } from "@/components/onboarding/free-session-flow";
 import { OnboardingFlow } from "@/components/onboarding/onboarding-flow";
 import { PackageFlow } from "@/components/onboarding/package-flow";
+import { LayoutChoiceProvider } from "@/components/shell/layout-choice";
 import { ProductShell } from "@/components/shell/product-shell";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ArchivedNotice } from "@/components/settings/organization-data";
@@ -40,12 +41,22 @@ function LiveFrame({ children }: { children: React.ReactNode }) {
   return (
     <>
       <Authenticated>
-        <AuthedFrame>{children}</AuthedFrame>
+        <TeamFrame>{children}</TeamFrame>
       </Authenticated>
       <Unauthenticated>
         <RedirectToSignIn />
       </Unauthenticated>
     </>
+  );
+}
+
+/** Asks once who this is. AuthedFrame reads the same answer: two readers of one query share it. */
+function TeamFrame({ children }: { children: React.ReactNode }) {
+  const mine = useQuery(api.organizations.mine, {});
+  return (
+    <LayoutChoiceProvider team={mine?.team}>
+      <AuthedFrame>{children}</AuthedFrame>
+    </LayoutChoiceProvider>
   );
 }
 

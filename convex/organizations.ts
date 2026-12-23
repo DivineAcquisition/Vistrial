@@ -85,7 +85,17 @@ export const mine = signedInQuery({
         addPrice: billingOn() ? { priceCents: EXTRA_ORG.priceCents, includedCents: EXTRA_ORG.includedCents } : null,
       });
     }
-    return { organizations, accounts, archived };
+    const staff = await ctx.db
+      .query("staff")
+      .withIndex("by_user", (q) => q.eq("userId", ctx.userId))
+      .unique();
+    return {
+      organizations,
+      accounts,
+      archived,
+      /** On the Vistrial team. It chooses a layout and nothing else: what the team may do is checked where it is done. */
+      team: staff !== null,
+    };
   },
 });
 

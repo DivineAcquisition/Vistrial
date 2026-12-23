@@ -9,10 +9,11 @@ import { ThemeToggle } from "@/components/app/theme-toggle";
 import { VistrialMark } from "@/components/brand/vistrial-mark";
 import { BalanceNotice } from "@/components/billing/balance-notice";
 import { AskButton, LiveChatPanel, useChatPanel } from "@/components/chat/side-panel";
-import { useEngineeringOsCapability } from "@/components/engineering-os/entry";
-import { BookOpen, MenuIcon, PanelLeftIcon, Search } from "@/components/icons";
+import { useEngineeringOsCapability, useEngineeringOsOn } from "@/components/engineering-os/entry";
+import { BookOpen, MenuIcon, PanelLeftIcon, RotateCcw, Search } from "@/components/icons";
 import { ClientPicker } from "@/components/shell/client-picker";
 import { LiveSearchResults, SidebarSearch, type HomeOverview } from "@/components/shell/journey-sidebar";
+import { useLayoutChoice } from "@/components/shell/layout-choice";
 import { OrganizationSwitcher } from "@/components/shell/organization-switcher";
 import { useWorkspaceShell } from "@/components/shell/shell-context";
 import { Button } from "@/components/ui/button";
@@ -159,7 +160,9 @@ export function WorkspaceShellLayout({ agents, children }: { agents: RailAgent[]
   const panel = useChatPanel();
   const workspaceId: Id<"workspaces"> | null = shell?.workspaceId ?? null;
   const overview = useQuery(api.home.overview, workspaceId ? { workspaceId } : "skip");
-  const engineeringOs = useEngineeringOsCapability(workspaceId);
+  const { choose } = useLayoutChoice();
+  // Asked only where Engineering OS is switched on. In production nothing about it is asked for or drawn.
+  const engineeringOs = useEngineeringOsCapability(useEngineeringOsOn() ? workspaceId : null);
   const groups = useMemo(() => navigation({ agents, engineeringOs, counts: { dashboard: overview?.waiting.total, briefing: overview?.nav.briefing, tasks: overview?.nav.tasks } }), [agents, engineeringOs, overview?.waiting.total, overview?.nav.briefing, overview?.nav.tasks]);
   const name = overview?.workspaceName ?? "Your business";
   return (
@@ -176,6 +179,12 @@ export function WorkspaceShellLayout({ agents, children }: { agents: RailAgent[]
       foot={(onNavigate) => (
         <>
           <Knowledge overview={overview} onNavigate={onNavigate} />
+          {choose ? (
+            <button type="button" className="shell-row w-full" onClick={() => choose("older")}>
+              <RotateCcw aria-hidden className="size-4.5 shrink-0" />
+              Use the older layout
+            </button>
+          ) : null}
           <span className="flex items-center gap-2 px-2 text-sm text-(--shell-quiet) sm:hidden">
             <ThemeToggle /> Light or dark
           </span>

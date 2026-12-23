@@ -394,3 +394,20 @@ stays off there.
 
 **Next: Phase 07 can start.** The registry, the permission check, the lifecycle guard and a place to show Director exist and
 are tested. Director has no code yet, and must go through `eligibilityOf` and the ticket checks for every step it hands on.
+
+## The new layout for the Vistrial team, in the live app
+
+Asked for by the owner, who could not see any of the work: keep it internal, and show it to the team. Not a numbered phase.
+
+- `organizations.mine` also says whether the person is on the Vistrial team. It chooses a layout and gives no access
+- `src/components/shell/layout-choice.tsx`, with a way back to the older layout for the team
+- Engineering OS itself, and Agents & Skills, stay off in production
+
+**Checked** in a browser against a backend on this machine, in ordinary organizations: a team member gets the new layout on
+14 pages, nothing asks about Engineering OS, and going back lasts through a refresh. A customer gets the older layout and is
+offered no switch. 172 files, 1,481 tests, lint, types, build and the secret scan pass.
+
+**Not checked:** Settings inside the new layout, which needs a real Clerk sign-in. *Use the older layout* is the way round it.
+
+**To use it, a person must be enrolled** on the deployment they sign in to: `staffAdmin:enroll`, run by someone with access to
+it. The team's own area also needs two-factor sign-in.

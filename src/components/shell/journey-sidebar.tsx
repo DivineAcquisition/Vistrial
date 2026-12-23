@@ -112,7 +112,7 @@ export type SidebarData = {
 };
 
 /** Search sessions and reports by title. The results come from a slot so stories can feed their own. */
-function SidebarSearch({ renderResults }: { renderResults: (text: string, close: () => void) => React.ReactNode }) {
+export function SidebarSearch({ renderResults, trigger }: { renderResults: (text: string, close: () => void) => React.ReactNode; /** Another way to draw the button that opens it. */ trigger?: (open: () => void) => React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const close = () => {
@@ -121,11 +121,15 @@ function SidebarSearch({ renderResults }: { renderResults: (text: string, close:
   };
   return (
     <>
-      <button type="button" className={cn(row, "w-full text-muted-foreground")} onClick={() => setOpen(true)}>
-        <Search aria-hidden className="size-4 shrink-0" />
-        <span>Search</span>
-        <span className="ml-auto text-[11px]">Sessions, reports</span>
-      </button>
+      {trigger ? (
+        trigger(() => setOpen(true))
+      ) : (
+        <button type="button" className={cn(row, "w-full text-muted-foreground")} onClick={() => setOpen(true)}>
+          <Search aria-hidden className="size-4 shrink-0" />
+          <span>Search</span>
+          <span className="ml-auto text-[11px]">Sessions, reports</span>
+        </button>
+      )}
       <Dialog open={open} onOpenChange={(next) => (next ? setOpen(true) : close())}>
         <DialogPopup className="p-4 sm:p-5">
           <DialogTitle className="mb-3 font-heading text-base">Search sessions and reports</DialogTitle>
@@ -156,7 +160,7 @@ export function SearchResults({ text, hits, close }: { text: string; hits: Searc
   );
 }
 
-function LiveSearchResults({ text, close }: { text: string; close: () => void }) {
+export function LiveSearchResults({ text, close }: { text: string; close: () => void }) {
   const shell = useWorkspaceShell();
   const trimmed = text.trim();
   const hits = useQuery(api.home.search, shell && trimmed.length >= 2 ? { workspaceId: shell.workspaceId, text: trimmed } : "skip");

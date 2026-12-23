@@ -1,104 +1,96 @@
 "use client";
 
-import { useConvexConnectionState, useMutation, useQueries } from "convex/react";
-import { useMemo, useRef, useState } from "react";
+import { useMutation, useQueries } from "convex/react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 
-import { useConvexReady } from "@/components/providers/convex-ready";
-import { useWorkspaceShell } from "@/components/shell/shell-context";
-import { Button } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/empty-state";
-import { Sheet, SheetHeader, SheetPanel, SheetPopup, SheetTitle } from "@/components/ui/sheet";
+import { Sheet, SheetDescription, SheetHeader, SheetPanel, SheetPopup, SheetTitle } from "@/components/ui/sheet";
 import { describeError } from "@/lib/errors/user-error";
+import { LIBRARY_PATH } from "@/lib/shell/navigation";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
-import { PATIENCE_MS, usePast } from "../use-past";
-import { LibraryView, type Filter, type Shown } from "./lists";
-import { AgentPanel, ChangeReview, OutputStep, PanelSkeleton, Receipt, SimpleStep, SkillPanel, type Step } from "./panels";
+import { Canvas } from "../present/parts";
+import { BackLink, Trail } from "./back-link";
+import { agentPath, readFilters, skillPath, writeFilters, type Filters } from "./filters";
+import { Gone, ItemView, STALE_WORDS, newId, refusal, type Item } from "./item";
+import { LibraryStatus, LibraryView, rowId } from "./lists";
+import { OutputFields } from "./output";
+import { Failed, Retry, isRefusal, useLibrary } from "./provider";
 import { TransferView } from "./transfer";
-import { STATE, plural, reasonWords, type AgentDetail, type Library, type Output, type Preview, type SkillDetail, type TransferDetail } from "./words";
+import { moment, type Output, type TransferDetail } from "./words";
 
-type Item = { kind: "agent" | "skill"; id: string };
-type Workspace = { workspaceId: Id<"workspaces"> };
+/** The side panel needs room beside the list. Below this a row opens its page instead. */
+const WIDE = "(min-width: 1024px)";
 
-const STALE_WORDS = "This changed since you looked. Read it again, then confirm.";
-const newId = () => crypto.randomUUID();
-/** Failures the server returns rather than throws, in words. Null when it was done. */
-const refusal = (result: { outcome: string; blockers?: string[]; problems?: string[] }) => (result.outcome === "stale" ? STALE_WORDS : result.outcome === "blocked" || result.outcome === "failed" ? [...(result.blockers ?? []), ...(result.problems ?? [])].join(" ") : null);
-
-export function LibraryScreen() {
-  const ready = useConvexReady();
-  const shell = useWorkspaceShell();
-  if (!ready) return <LibraryView state={{ kind: "unavailable" }} />;
-  if (!shell) return <LibraryView state={{ kind: "loading" }} />;
-  // Keyed, so nothing read for one organization is ever drawn under another.
-  return <LiveLibrary key={shell.workspaceId} workspaceId={shell.workspaceId} />;
-}
-
-export function LiveLibrary({ workspaceId }: Workspace) {
-  const { library } = useQueries(useMemo(() => ({ library: { query: api.engineeringOsLibrary.library, args: { workspaceId } } }), [workspaceId])) as { library: Library | Error | undefined };
-  const connection = useConvexConnectionState();
-  const [openedAt] = useState(() => Date.now());
-  const [shown, setShown] = useState<Shown>("agents");
-  const [filter, setFilter] = useState<Filter>("inUse");
-  const [search, setSearch] = useState("");
+export function LibraryList() {
+  const { workspaceId, data, search, setSearch, place, setPlace } = useLibrary();
+  const query = useSearchParams();
+  const filters = readFilters(query);
   const [item, setItem] = useState<Item | null>(null);
   const [open, setOpen] = useState(false);
-  const [transferId, setTransferId] = useState<string | null>(null);
-  const cameFrom = useRef<HTMLElement | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const data = library instanceof Error ? undefined : library;
-  const ended = usePast(data?.accessEndsAt ?? null);
-  const impatient = usePast(openedAt + PATIENCE_MS);
+  const cameFrom = useRef<HTMLElement | null>(null);
 
-  if (library instanceof Error || ended) return <LibraryView state={{ kind: "denied" }} />;
-  if (!data) return <LibraryView state={{ kind: impatient && !connection.isWebSocketConnected ? "unavailable" : "loading" }} />;
-  if (transferId) {
-    return (
-      <LiveTransfer
-        key={transferId}
-        workspaceId={workspaceId}
-        transferId={transferId as Id<"engineeringOsTransfers">}
-        onBack={() => {
-          setTransferId(null);
-          requestAnimationFrame(() => heading.current?.focus());
-        }}
-      />
-    );
-  }
+  // Coming back from a page: the same place in the list, with the row that was opened in focus.
+  useLayoutEffect(() => {
+    if (!place.row) return;
+    window.scrollTo({ top: place.scroll, behavior: "instant" });
+    (document.getElementById(place.row) ?? heading.current)?.focus({ preventScroll: true });
+    // Only on arrival. Later changes are the person's own.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const setFilters = (next: Filters) => {
+    const address = `${LIBRARY_PATH}${writeFilters(next)}`;
+    // Agents or Skills is a step Back can undo. Narrowing a list is not worth one each time.
+    if (next.view !== filters.view) window.history.pushState(null, "", address);
+    else window.history.replaceState(null, "", address);
+  };
   return (
     <>
       <LibraryView
         headingRef={heading}
-        state={{
-          kind: "ready",
-          data,
-          shown,
-          filter,
-          search,
-          onShown: setShown,
-          onFilter: setFilter,
-          onSearch: setSearch,
-          onOpen: (next, from) => {
-            if (next.kind === "transfer") return setTransferId(next.id);
-            cameFrom.current = from;
-            setItem({ kind: next.kind, id: next.id });
-            setOpen(true);
-          },
+        data={data}
+        filters={filters}
+        search={search}
+        onFilters={setFilters}
+        onSearch={setSearch}
+        onOpen={(event, next) => {
+          setPlace({ query: writeFilters(filters), scroll: window.scrollY, row: rowId(next.kind, next.id) });
+          // A new tab, or a narrow screen: leave the link to do what links do.
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !window.matchMedia(WIDE).matches) return;
+          event.preventDefault();
+          cameFrom.current = event.currentTarget;
+          setItem(next);
+          setOpen(true);
         }}
       />
       <Sheet open={open} onOpenChange={setOpen}>
-        {/* The row may be gone when the sheet closes: an archived agent leaves this list. Then the heading takes the focus. */}
-        <SheetPopup className="max-w-xl max-sm:w-full" finalFocus={() => (cameFrom.current?.isConnected ? cameFrom.current : heading.current)}>
+        {/* The row may be gone when the panel closes: an archived agent leaves this list. Then the heading takes the focus. */}
+        <SheetPopup className="max-w-xl duration-(--shell-motion,200ms)" finalFocus={() => (cameFrom.current?.isConnected ? cameFrom.current : heading.current)}>
           {item ? (
-            <ItemPanel
-              key={`${item.kind}:${item.id}`}
-              workspaceId={workspaceId}
-              item={item}
-              onTransfer={(id) => {
-                setOpen(false);
-                setTransferId(id);
-              }}
-            />
+            <Retry key={`${item.kind}:${item.id}`}>
+              {(retry) => (
+                <ItemView
+                  workspaceId={workspaceId}
+                  item={item}
+                  onRetry={retry}
+                  frame={({ title, detail, body }) => (
+                    <>
+                      <SheetHeader className="gap-1.5">
+                        <SheetTitle className="pr-10 leading-tight">{title}</SheetTitle>
+                        {detail ? <SheetDescription>{detail}</SheetDescription> : null}
+                        <Link href={item.kind === "agent" ? agentPath(item.id) : skillPath(item.id)} className="justify-self-start text-sm font-medium text-foreground underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring">
+                          Open the full page
+                        </Link>
+                      </SheetHeader>
+                      <SheetPanel>{body}</SheetPanel>
+                    </>
+                  )}
+                />
+              )}
+            </Retry>
           ) : null}
         </SheetPopup>
       </Sheet>
@@ -106,130 +98,67 @@ export function LiveLibrary({ workspaceId }: Workspace) {
   );
 }
 
-function ItemPanel({ workspaceId, item, onTransfer }: Workspace & { item: Item; onTransfer: (id: string) => void }) {
-  const [step, setStep] = useState<Step>({ kind: "detail" });
-  const [note, setNote] = useState<string | null>(null);
-  const change = useMutation(api.engineeringOsLibrary.changeState);
-  const review = useMutation(api.engineeringOsLibrary.review);
-  const endUse = useMutation(api.engineeringOsLibrary.endUse);
-  const start = useMutation(api.engineeringOsLibrary.start);
-  const run = useMutation(api.engineeringOsLibrary.runExample);
-  // One id for one decision, so pressing twice or a lost connection never does it twice.
-  const [operation, setOperation] = useState(newId);
-  const go = (next: Step) => {
-    setOperation(newId());
-    setNote(null);
-    setStep(next);
-  };
-  const back = () => go({ kind: "detail" });
+const listHref = (query: string) => `${LIBRARY_PATH}${query}`;
 
-  const to = step.kind === "change" ? step.to : null;
-  const workId = step.kind === "output" ? step.workId : null;
-  const answers = useQueries(
-    useMemo(
-      () => ({
-        detail:
-          item.kind === "agent"
-            ? { query: api.engineeringOsLibrary.agent, args: { workspaceId, roleId: item.id } as Record<string, string> }
-            : { query: api.engineeringOsLibrary.skill, args: { workspaceId, key: item.id } as Record<string, string> },
-        ...(to ? { preview: { query: api.engineeringOsLibrary.preview, args: { workspaceId, kind: item.kind, key: item.id, to } } } : {}),
-        ...(workId ? { output: { query: api.engineeringOsLibrary.output, args: { workspaceId, workId } } } : {}),
-      }),
-      [workspaceId, item.kind, item.id, to, workId],
-    ),
-  );
-  const detail = answers.detail as AgentDetail | SkillDetail | Error | undefined;
-  const preview = answers.preview as Preview | Error | undefined;
-  const output = answers.output as Output | Error | undefined;
-  const title = detail && !(detail instanceof Error) ? (item.kind === "agent" ? detail.name : `${detail.name}, version ${(detail as SkillDetail).version}`) : item.kind === "agent" ? "Agent" : "Skill";
-
-  const gone = <EmptyState bare kind="permission" title="Not found." detail="You can no longer open this." action={step.kind === "detail" ? undefined : <Button onClick={back}>Go back</Button>} />;
-
-  /** Runs a decision. A changed picture needs a new one, so it also needs a new id. */
-  const decide = async <R extends { outcome: string; blockers?: string[]; eventId: string | null }>(work: Promise<R>, receipt: (result: R) => Extract<Step, { kind: "receipt" }>) => {
-    const result = await work;
-    const refused = refusal(result);
-    if (refused) setOperation(newId());
-    else setStep(receipt(result));
-    return refused;
-  };
-
-  const body = () => {
-    if (detail instanceof Error) return gone;
-    if (!detail) return <PanelSkeleton />;
-    if (step.kind === "receipt") return <Receipt {...step} onBack={back} />;
-    if (step.kind === "output") return output instanceof Error ? gone : output ? <OutputStep data={output} onBack={back} /> : <PanelSkeleton />;
-    if (step.kind === "change") {
-      if (preview instanceof Error) return gone;
-      if (!preview) return <PanelSkeleton />;
-      return (
-        <ChangeReview
-          preview={preview}
-          onBack={back}
-          onDecide={(seen, reason, guidance) =>
-            decide(change({ workspaceId, operationId: operation, kind: item.kind, key: item.id, to: step.to, reason, ...(guidance ? { guidance } : {}), expectedRevision: seen.revision, previewDigest: seen.digest, confirmed: true }), (result) => ({
-              kind: "receipt",
-              title: result.outcome === "changed" ? `${result.subject} is now ${STATE[result.to].label.toLowerCase()}` : "Done",
-              lines: result.outcome === "changed" ? ["Work asked for before this can no longer run. The history shows how many jobs that was, once they are marked.", `${plural(result.paused, "schedule")} paused.`, ...(result.from === "archived" ? ["Someone has to review it before it can be active."] : [])] : [],
-              reference: result.eventId,
-            }))
-          }
-        />
-      );
-    }
-    if (step.kind === "review") {
-      return <SimpleStep title={`Review ${title}`} lines={["Look at its skills, who uses them and its history first.", "This clears the mark left by the restore. It does not make it active."]} action="Mark as reviewed" onBack={back} onSubmit={(reason) => decide(review({ workspaceId, operationId: operation, kind: item.kind, key: item.id, note: reason, expectedRevision: detail.revision }), (result) => ({ kind: "receipt", title: "Reviewed", lines: ["It can now be made active, as a separate step."], reference: result.eventId }))} />;
-    }
-    if (step.kind === "endUse") {
-      return <SimpleStep title={`End ${step.name}'s use of ${step.skill}`} lines={["Its queued work with this skill will not run.", "Everyone else keeps theirs, and the owner does not change."]} action="End its use" variant="destructive" onBack={back} onSubmit={(reason) => decide(endUse({ workspaceId, operationId: operation, roleId: step.roleId, skillSlug: step.skillSlug, version: step.version, reason }), (result) => ({ kind: "receipt", title: `${step.name} may no longer use it`, lines: ["Nothing else changed."], reference: result.eventId }))} />;
-    }
-    if (step.kind === "start" && item.kind === "skill") {
-      const skill = detail as SkillDetail;
-      return (
-        <SimpleStep
-          title={step.intent === "share" ? `Share with ${step.target}` : `Transfer to ${step.target}`}
-          lines={[step.intent === "share" ? `${skill.owner.name} stays the owner.` : `${step.target} would become the owner. ${skill.owner.name} could still use it.`, "This only sets up a comparison. Nothing is allowed until you approve it."]}
-          action="Set up the comparison"
-          onBack={back}
-          onSubmit={async (reason) => {
-            const result = await start({ workspaceId, operationId: operation, sourceRoleId: skill.owner.id, targetRoleId: step.targetId, skillSlug: skill.slug, version: skill.version, intent: step.intent, reason });
-            if (result.outcome === "started") onTransfer(result.transferId);
-            else setOperation(newId());
-            return refusal(result);
-          }}
-        />
-      );
-    }
-    return item.kind === "agent" ? (
-      <AgentPanel
-        data={detail as AgentDetail}
-        onStep={go}
-        onRun={(skillSlug, version) => {
-          setNote(null);
-          run({ workspaceId, roleId: item.id, skillSlug, version, file: true })
-            .then((result) => setNote(result.ok ? "The example is running. It appears below." : `It did not run. ${reasonWords(result.reason)}.`))
-            .catch((error: unknown) => setNote(describeError(error, "It did not run. Try again.").message));
-        }}
-      />
-    ) : (
-      <SkillPanel data={detail as SkillDetail} onStep={go} />
-    );
-  };
-
+/** An agent or a skill on a page of its own, for a phone, a direct link, or work that needs the room. */
+export function ItemPage({ item }: { item: Item }) {
+  const { workspaceId, place } = useLibrary();
   return (
-    <>
-      <SheetHeader>
-        <SheetTitle className="pr-8">{title}</SheetTitle>
-        <p role="status" className="text-sm text-muted-foreground empty:hidden">
-          {note}
-        </p>
-      </SheetHeader>
-      <SheetPanel>{body()}</SheetPanel>
-    </>
+    <Retry>
+      {(retry) => (
+        <ItemView
+          page
+          workspaceId={workspaceId}
+          item={item}
+          onRetry={retry}
+          frame={({ title, detail, body }) => (
+            <Canvas wide className="gap-5">
+              <BackLink href={listHref(place.query)} />
+              <header className="grid gap-1.5">
+                <h1 className="text-2xl font-semibold tracking-tight text-strong">{title}</h1>
+                {detail ? <p className="max-w-2xl text-[15px] text-muted-foreground">{detail}</p> : null}
+              </header>
+              {body}
+            </Canvas>
+          )}
+        />
+      )}
+    </Retry>
   );
 }
 
-function LiveTransfer({ workspaceId, transferId, onBack }: Workspace & { transferId: Id<"engineeringOsTransfers">; onBack: () => void }) {
+/** One finished result, as it was made and under the agent that made it. */
+export function ResultPage({ workId }: { workId: string }) {
+  return <Retry>{(retry) => <LiveResult workId={workId as Id<"engineeringOsWork">} onRetry={retry} />}</Retry>;
+}
+
+function LiveResult({ workId, onRetry }: { workId: Id<"engineeringOsWork">; onRetry: () => void }) {
+  const { workspaceId, place } = useLibrary();
+  const { output } = useQueries(useMemo(() => ({ output: { query: api.engineeringOsLibrary.output, args: { workspaceId, workId } } }), [workspaceId, workId])) as { output: Output | Error | undefined };
+  if (output instanceof Error) return <Canvas>{[<BackLink key="back" href={listHref(place.query)} />, isRefusal(output) ? <Gone key="gone" /> : <Failed key="failed" onRetry={onRetry} />]}</Canvas>;
+  if (!output) return <LibraryStatus kind="loading" />;
+  return (
+    <Canvas className="max-w-5xl">
+      <div className="grid gap-3">
+        <Trail listHref={listHref(place.query)} parent={{ href: agentPath(output.agentId), name: output.agent }} />
+        <header className="grid gap-1.5">
+          <h1 className="text-2xl font-semibold tracking-tight text-strong">{output.skill}</h1>
+          <p className="text-[15px] text-muted-foreground">
+            Made by {output.agent} for {output.client}, {moment(output.at)}. {output.version === null ? "Its version was not recorded, so it is not known." : `Version ${output.version}.`}
+          </p>
+        </header>
+      </div>
+      <OutputFields value={output.output} />
+    </Canvas>
+  );
+}
+
+export function TransferPage({ transferId }: { transferId: string }) {
+  return <Retry>{(retry) => <LiveTransfer transferId={transferId as Id<"engineeringOsTransfers">} onRetry={retry} />}</Retry>;
+}
+
+function LiveTransfer({ transferId, onRetry }: { transferId: Id<"engineeringOsTransfers">; onRetry: () => void }) {
+  const { workspaceId, place } = useLibrary();
   const { transfer } = useQueries(useMemo(() => ({ transfer: { query: api.engineeringOsLibrary.transfer, args: { workspaceId, transferId } } }), [workspaceId, transferId])) as { transfer: TransferDetail | Error | undefined };
   const compare = useMutation(api.engineeringOsLibrary.compare);
   const approve = useMutation(api.engineeringOsLibrary.approve);
@@ -237,15 +166,15 @@ function LiveTransfer({ workspaceId, transferId, onBack }: Workspace & { transfe
   const reverse = useMutation(api.engineeringOsLibrary.reverse);
   const [comparing, setComparing] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  if (transfer instanceof Error) return <LibraryView state={{ kind: "denied" }} />;
-  if (!transfer) return <LibraryView state={{ kind: "loading" }} />;
+  if (transfer instanceof Error) return <Canvas>{[<BackLink key="back" href={listHref(place.query)} />, isRefusal(transfer) ? <Gone key="gone" /> : <Failed key="failed" onRetry={onRetry} />]}</Canvas>;
+  if (!transfer) return <LibraryStatus kind="loading" />;
   const base = () => ({ workspaceId, transferId, operationId: newId() });
   return (
     <TransferView
       data={transfer}
       comparing={comparing}
       problem={problem}
-      onBack={onBack}
+      backHref={listHref(place.query)}
       onCompare={() => {
         setComparing(true);
         setProblem(null);

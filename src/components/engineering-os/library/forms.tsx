@@ -15,9 +15,9 @@ export function FocusHeading({ children, className }: { children: ReactNode; cla
   const ref = useRef<HTMLHeadingElement>(null);
   useEffect(() => ref.current?.focus(), []);
   return (
-    <h3 ref={ref} tabIndex={-1} className={`text-lg font-semibold text-strong outline-none ${className ?? ""}`}>
+    <h2 ref={ref} tabIndex={-1} className={`text-lg font-semibold text-strong outline-none ${className ?? ""}`}>
       {children}
-    </h3>
+    </h2>
   );
 }
 

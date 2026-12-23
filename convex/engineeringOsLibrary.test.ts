@@ -614,6 +614,24 @@ describe("sharing and transferring", () => {
   });
 });
 
+describe("what a page is told it may offer", () => {
+  it("is what would work now, not what is merely allowed", async () => {
+    const w = await world();
+    const offered = async (roleId: string) => (await w.dana.query(api.engineeringOsLibrary.agent, { workspaceId: w.workspaceId, roleId })).skills.filter((row) => row.runnable).map((row) => row.slug);
+    expect([await offered(STRATEGIST), await offered("advisor"), await offered("director")]).toEqual([[CHANNEL_SKILL], [], [EXAMPLE_SKILL]]);
+    await w.move(STRATEGIST, "archived");
+    expect(await offered(STRATEGIST)).toEqual([]);
+    const seen = await w.dana.query(api.engineeringOsLibrary.agent, { workspaceId: w.workspaceId, roleId: STRATEGIST });
+    expect(seen).toMatchObject({ home: STRATEGIST, plannedFor: null, runnable: 0, work: [{ client: "Meridian Advisory (fictional)", agentId: STRATEGIST }, {}] });
+    expect(await w.dana.query(api.engineeringOsLibrary.agent, { workspaceId: w.workspaceId, roleId: "creator" })).toMatchObject({ name: "Marketer", home: null, plannedFor: "21" });
+  });
+
+  it("answers a mistyped address with Not found, never a fault", async () => {
+    const w = await world();
+    for (const work of [w.dana.query(api.engineeringOsLibrary.output, { workspaceId: w.workspaceId, workId: "nonsense" }), w.dana.query(api.engineeringOsLibrary.transfer, { workspaceId: w.workspaceId, transferId: "nonsense" }), w.dana.query(api.engineeringOsLibrary.skill, { workspaceId: w.workspaceId, key: "nonsense" }), w.dana.query(api.engineeringOsLibrary.agent, { workspaceId: w.workspaceId, roleId: "nobody" })]) expect(await message(work)).toBe(NOT_FOUND);
+  });
+});
+
 describe("who may", () => {
   const asks = (w: World, workspaceId = w.workspaceId): [string, (who: World["dana"]) => Promise<unknown>][] => {
     const operationId = "not-allowed-1";

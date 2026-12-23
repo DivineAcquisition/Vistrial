@@ -4,20 +4,20 @@ import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/ui/panel";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Blockers, DecisionForm, FocusHeading } from "./forms";
+import { Evidence, Timeline } from "../present/parts";
+import { BackLink } from "./back-link";
 import { OutputFields } from "./output";
 import { TRANSFER, list, moment, plural, type TransferDetail } from "./words";
 
 /** One share or transfer: both results next to each other, what is wrong, and the decision. */
-export function TransferView({ data, comparing, problem, onCompare, onApprove, onCancel, onReverse, onBack }: { data: TransferDetail; comparing: boolean; problem: string | null; onCompare: () => void; onApprove: (note: string) => Promise<string | null>; onCancel: (reason: string) => Promise<string | null>; onReverse: (reason: string) => Promise<string | null>; onBack: () => void }) {
+export function TransferView({ data, comparing, problem, backHref, onCompare, onApprove, onCancel, onReverse }: { data: TransferDetail; backHref: string; comparing: boolean; problem: string | null; onCompare: () => void; onApprove: (note: string) => Promise<string | null>; onCancel: (reason: string) => Promise<string | null>; onReverse: (reason: string) => Promise<string | null> }) {
   const { evidence, status, intent } = data;
   const open = status === "candidate" || status === "passed";
   const wording = evidence?.differences.filter((row) => row.kind === "wording").length ?? 0;
   return (
     <div className="mx-auto grid w-full max-w-5xl gap-6">
       <header className="grid gap-2">
-        <Button variant="ghost" size="sm" className="-ml-2 justify-self-start" onClick={onBack}>
-          Back to Agents & Skills
-        </Button>
+        <BackLink href={backHref} />
         <div className="flex flex-wrap items-center gap-3">
           <FocusHeading className="text-xl">
             {intent === "share" ? "Share" : "Transfer"} {data.skill}
@@ -56,6 +56,9 @@ export function TransferView({ data, comparing, problem, onCompare, onApprove, o
               </Panel>
             ))}
           </div>
+          <Evidence summary="The brief both were given">
+            <OutputFields value={evidence.input} />
+          </Evidence>
         </>
       ) : (
         <p className="text-sm text-muted-foreground">Nothing has been compared yet, so {data.target} can do nothing with it.</p>
@@ -120,18 +123,9 @@ export function TransferView({ data, comparing, problem, onCompare, onApprove, o
         </Panel>
       ) : null}
 
-      <section className="grid gap-2">
-        <h3 className="text-sm font-medium text-strong">History</h3>
-        <ol className="grid gap-3">
-          {data.events.map((row) => (
-            <li key={row.id} className="grid gap-0.5 text-sm">
-              <span className="text-foreground">{row.summary}</span>
-              <span className="text-muted-foreground">
-                {row.by}, {moment(row.at)}: {row.reason}
-              </span>
-            </li>
-          ))}
-        </ol>
+      <section className="grid gap-3">
+        <h2 className="text-lg font-semibold text-strong">History</h2>
+        <Timeline empty="Nothing has happened yet." events={data.events.map((row) => ({ id: row.id, at: row.at, what: row.summary, by: row.by, why: row.reason }))} />
       </section>
     </div>
   );

@@ -62,6 +62,8 @@ export function workTabsFor(agent: RailAgent): { tab: AgentTab["tab"]; skillSlug
   });
 }
 
+export const isLiveAgent = (agent: Pick<RailAgent, "status">) => agent.status === "live";
+
 /** Dealmaker, whose tabs are its own rather than one per skill. */
 export const DEALMAKER = "sales-conversion";
 

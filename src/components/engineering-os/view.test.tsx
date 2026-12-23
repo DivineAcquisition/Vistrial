@@ -11,7 +11,7 @@ const page = (state: string) => renderToStaticMarkup(<EngineeringOsStory example
 describe("the Engineering OS page", () => {
   it("says it is synthetic, that the source is unknown and that no saving was measured", () => {
     const html = page("operator");
-    for (const words of ["Synthetic workspace", "Meridian Advisory (fictional)", "Unknown. The client has not confirmed it.", "$36,400", "Unverified. Nothing has been measured.", "Mark as reviewed", "Needs a date", "Approval denied"]) expect(html).toContain(words);
+    for (const words of ["Synthetic workspace", "Meridian Advisory (fictional)", "unknown. Next: ask the client which system the reports live in.", "Estimated capacity value", "$36,400", "Cash savings unverified.", "Next: ask the lead for the due date.", "Next: change the draft, then ask the manager again.", "Mark as reviewed", "Needs a date", "Approval denied"]) expect(html).toContain(words);
   });
 
   it("gives a reader no button, and a reviewed example none either", () => {

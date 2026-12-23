@@ -1,57 +1,53 @@
 # Engineering OS: interface foundation
 
 Phase 06. The workspace shell, the Agents & Skills pages as the pattern for the rest, and a few pieces for showing
-results. Drawn for the Vistrial team, and for anyone where Engineering OS is switched on. **Customers keep the layout
-they have.**
+results. Drawn for the Vistrial team. **Customers keep the layout they have.** Engineering OS uses the same shell on
+admin.vistrial.io (`address.md`).
 
-## 1. The switch
+## 1. Who gets it
 
-In development the server decides (`webEnvironment`, `src/lib/engineering-os/environment.ts`) before anything is drawn.
-On: `WorkspaceShellLayout`. Off: the older shell (`ProductShellInner`).
-
-**The Vistrial team gets the layout in production too** (the owner's decision, 2026-12-23). `organizations.mine` says whether
+**The Vistrial team, in production too** (the owner's decision, 2026-12-23). `organizations.mine` says whether
 the signed-in person has a `staff` row, and `src/components/shell/layout-choice.tsx` picks the layout. They may go back with
-*Use the older layout*, which this browser remembers. There, nothing about Engineering OS is asked for or drawn: Agents &
-Skills stays in development.
+*Use the older layout*, which this browser remembers. Everyone else gets the older shell (`ProductShellInner`).
 
-Either way it chooses a layout. It gives nobody access: every page and function still checks who is asking. Whether
-**Agents & Skills** is offered is the backend's answer for that person in that workspace.
+It chooses a layout. It gives nobody access: every page and function still checks who is asking. Where Engineering OS is
+switched on, the team also gets a link to it at the foot of the sidebar.
 
 ## 2. Where everything is
 
 One list draws the sidebar, its narrow rail and the phone's drawer: `src/lib/shell/navigation.ts`. "Same as before" means
 the page's own rules, which this phase did not touch.
 
-| Group | Label | Address | Who | With the switch off |
+| Group | Label | Address | Who | In the older layout |
 |---|---|---|---|---|
 | Main | Dashboard | `/app` | Same as before | Home |
 | | Approvals & briefing | `/app/briefing` | Same as before | Briefing |
 | | Tasks | `/app/tasks` | Same as before | Tasks |
 | | Calendar | `/app/agents/sales-conversion/work/calendar` | Where Dealmaker is live | Under Dealmaker |
-| Management | **Agents & Skills** | `/app/engineering-os/library` | Backend says yes | Missing page |
-| | Clients | `/app/clients` | Same as before | In the client picker |
+| Management | Clients | `/app/clients` | Same as before | In the client picker |
 | | Settings | `/app/settings`; also `/app/controls`, `team`, `profile`, `connections` | Same as before | Same |
 | | Billing, Usage | `/app/billing`, `/app/usage` | Same as before | At the foot |
 | Growth | Strategist, Dealmaker, and their pages | `/app/agents/...` | Same as before | By customer journey |
 | | Customers, Chats | `/app/leads`, `/app/chats` | Same as before | Library |
-| Consulting | Example engagement | `/app/engineering-os` | Backend says yes | Missing page |
-| Engineering | Nothing works yet, so it is not drawn | | | |
 | Intelligence | Research sessions, Evidence | `/app/research`, `/app/evidence` | Same as before | Library |
 | | Reports, Run history | `/app/assets`, `/app/runs` | Same as before | Pages with no link |
+
+Engineering OS has a list of its own (`osNavigation`), and the two never mix: **Example engagement** at `/admin/os`, and
+**Agents & Skills** at `/admin/os/library`. Later phases add their pages there, each when it works.
 
 **Left out on purpose:** `/app/day` (a placeholder), and four old addresses that lead into Settings. There is no messages
 page and no separate approvals page to link to: approvals are decided in the Briefing. The planned product agents
 (Starter, Keeper, Expander, Operator) are linked from the library. Marketer has its row there.
 
 `/app` works, so it stays the landing page and nothing is redirected to the library. Sign-in, onboarding, public proposal
-pages and the admin site do not use this shell.
+pages and the admin desk do not use this shell.
 
 A test checks that each link is a page that exists, that no page is forgotten without a reason, and that exactly one
 place is current.
 
 ## 3. Agents & Skills
 
-| Page | Address under `/app/engineering-os/library` |
+| Page | Address under `/admin/os/library` |
 |---|---|
 | The list | `?view=skills`, `show=archived`, `group=`, `state=` |
 | An agent. One layout for all of them | `/agents/<id>` |

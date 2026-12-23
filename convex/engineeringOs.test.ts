@@ -176,6 +176,57 @@ describe("the flag and the environment", () => {
   });
 });
 
+describe("the desk at admin.vistrial.io/admin/os", () => {
+  const open = (caller: World["dana"], workspaceId: Id<"workspaces">, more: { reason?: string; hours?: number } = {}) => caller.mutation(api.staff.openEngineeringOs, { workspaceId, reason: "Reviewing the example", hours: 4, ...more });
+
+  it("lists only synthetic workspaces the person is in, and opens one with a logged grant that ends", async () => {
+    const w = await world();
+    await w.t.run((ctx) => ctx.db.delete(w.danaGrant));
+    // Not her own organization, and not the other example, which the seed keeps her out of.
+    const until = async () => {
+      const { workspaces } = await w.dana.query(api.staff.engineeringOsDesk, {});
+      expect(workspaces.map((row) => row.workspaceId)).toEqual([w.meridian]);
+      return workspaces[0].openUntil;
+    };
+    expect(await until()).toBeNull();
+    expect(await message(w.dana.query(api.engineeringOs.overview, { workspaceId: w.meridian }))).toBe(NOT_FOUND);
+
+    expect(await open(w.dana, w.meridian)).toEqual({ opened: true });
+    expect(Math.abs((await until())! - (Date.now() + 4 * HOUR))).toBeLessThan(1000);
+    await w.dana.query(api.engineeringOs.overview, { workspaceId: w.meridian });
+    const log = await w.t.run((ctx) => ctx.db.query("auditLog").withIndex("by_workspace", (q) => q.eq("workspaceId", w.meridian)).collect());
+    expect(log.filter((row) => row.action === "staff.grant_created")).toMatchObject([{ actorId: "dana", count: 4 }]);
+
+    // A second press adds nothing.
+    const settled = await everything(w.t);
+    expect(await open(w.dana, w.meridian)).toEqual({ opened: false });
+    expect(await everything(w.t)).toEqual(settled);
+
+    vi.setSystemTime(Date.now() + 4 * HOUR + 1);
+    expect(await until()).toBeNull();
+    expect(await message(w.dana.query(api.engineeringOs.overview, { workspaceId: w.meridian }))).toBe(NOT_FOUND);
+  });
+
+  it("opens nothing for anyone else, nor anything else for the team", async () => {
+    const w = await world();
+    await w.t.run((ctx) => ctx.db.delete(w.danaGrant));
+    const callers = { anonymous: w.t, customer: w.milo, noSecondFactor: w.t.withIdentity(person("dana", false)) };
+    const before = await everything(w.t);
+    for (const [name, caller] of Object.entries(callers)) {
+      expect(await message(caller.query(api.staff.engineeringOsDesk, {})), name).toBe(NOT_FOUND);
+      expect(await message(caller.mutation(api.staff.openEngineeringOs, { workspaceId: w.meridian, reason: "Reviewing the example", hours: 4 })), name).toBe(NOT_FOUND);
+    }
+    // An ordinary organization, theirs or a customer's, is never opened from here, nor an example they are not in.
+    for (const id of [w.own.dana, w.own.milo, w.harborline]) expect(await message(open(w.dana, id))).toBe(NOT_FOUND);
+    expect(await message(open(w.dana, w.meridian, { reason: "short" }))).toBe("A reason is required.");
+    expect(await message(open(w.dana, w.meridian, { hours: 73 }))).toContain("between 1 and 72 hours");
+    vi.stubEnv("ENGINEERING_OS", undefined);
+    expect(await message(w.dana.query(api.staff.engineeringOsDesk, {}))).toBe(NOT_FOUND);
+    expect(await message(open(w.dana, w.meridian))).toBe(NOT_FOUND);
+    expect(await everything(w.t)).toEqual(before);
+  });
+});
+
 describe("who may open it", () => {
   it("shows the operator and the reader the example, and only the operator may change it", async () => {
     const w = await world();

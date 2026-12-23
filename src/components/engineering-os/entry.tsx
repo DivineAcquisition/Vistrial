@@ -1,15 +1,13 @@
 "use client";
 
-import { useQueries } from "convex/react";
 import Link from "next/link";
-import { createContext, useContext, useMemo, type ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 
 import { WrenchIcon } from "@/components/icons";
-import { api } from "../../../convex/_generated/api";
-import type { Id } from "../../../convex/_generated/dataModel";
-import { ENGINEERING_OS_PATH, LIBRARY_PATH } from "@/lib/shell/navigation";
-
-export { ENGINEERING_OS_PATH, LIBRARY_PATH };
+import { useLayoutChoice } from "@/components/shell/layout-choice";
+import { productLink } from "@/lib/marketing/hosts";
+import { ENGINEERING_OS_PATH } from "@/lib/shell/navigation";
+import { cn } from "@/lib/utils";
 
 const OnContext = createContext(false);
 
@@ -18,31 +16,21 @@ export function EngineeringOsProvider({ on, children }: { on: boolean; children:
   return <OnContext.Provider value={on}>{children}</OnContext.Provider>;
 }
 
-/** Whether this server is switched on for Engineering OS. It chooses the layout, never what anyone may open. */
-export const useEngineeringOsOn = () => useContext(OnContext);
-
-/** The one way in from the old sidebar: a row, for people the server says may open it. While it loads, or on any refusal, nothing. */
-export function EngineeringOsEntry(props: { workspaceId: Id<"workspaces">; pathname: string; onNavigate?: () => void }) {
-  return useContext(OnContext) ? <LiveEntry {...props} /> : null;
-}
-
-/** The server's answer for this person and workspace. False while it loads and on any refusal. */
-export function useEngineeringOsCapability(workspaceId: Id<"workspaces"> | null): boolean {
-  // useQueries hands an error back instead of throwing it, so a refusal here can never take the sidebar down.
-  // It needs the same object from one render to the next.
-  const { capability } = useQueries(useMemo((): Record<string, { query: typeof api.engineeringOs.capability; args: { workspaceId: Id<"workspaces"> } }> => (workspaceId ? { capability: { query: api.engineeringOs.capability, args: { workspaceId } } } : {}), [workspaceId]));
-  return Boolean(capability && !(capability instanceof Error) && capability.available);
-}
-
-function LiveEntry({ workspaceId, pathname, onNavigate }: { workspaceId: Id<"workspaces">; pathname: string; onNavigate?: () => void }) {
-  if (!useEngineeringOsCapability(workspaceId)) return null;
-  return (
-    <li>
-      <Link href={ENGINEERING_OS_PATH} onClick={onNavigate} aria-current={pathname === ENGINEERING_OS_PATH ? "page" : pathname === LIBRARY_PATH ? "true" : undefined} className="nav-row flex min-h-8 min-w-0 items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-foreground">
-        <WrenchIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-        <span className="truncate">Engineering OS</span>
-        <span className="ml-auto shrink-0 rounded-md border border-border px-1.5 text-[10px] leading-4 tracking-wide text-muted-foreground uppercase">Test</span>
-      </Link>
-    </li>
+/**
+ * The way from the app to Engineering OS on admin.vistrial.io, in either sidebar. Only for the Vistrial team, and only
+ * where Engineering OS is on: customers and production get nothing. The page checks for itself who is asking.
+ */
+export function EngineeringOsLink({ className, onNavigate, listItem = false }: { className?: string; onNavigate?: () => void; listItem?: boolean }) {
+  const on = useContext(OnContext);
+  const { choose } = useLayoutChoice();
+  // Only the team has a layout to choose.
+  if (!on || !choose) return null;
+  const href = productLink("admin", ENGINEERING_OS_PATH, typeof window === "undefined" ? null : window.location.host);
+  const link = (
+    <Link href={href} onClick={onNavigate} className={cn("flex items-center", className)}>
+      <WrenchIcon aria-hidden className="size-4.5 shrink-0" />
+      Engineering OS
+    </Link>
   );
+  return listItem ? <li>{link}</li> : link;
 }

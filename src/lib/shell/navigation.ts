@@ -6,7 +6,8 @@
 import { agentTabs, DEALMAKER, isLiveAgent } from "@/lib/shell/journey";
 import type { RailAgent } from "@/lib/shell/rail";
 
-export const ENGINEERING_OS_PATH = "/app/engineering-os";
+/** Engineering OS is on the team's address (admin.vistrial.io), so nothing of it is in the app's list below. */
+export const ENGINEERING_OS_PATH = "/admin/os";
 export const LIBRARY_PATH = `${ENGINEERING_OS_PATH}/library`;
 
 export type NavIcon = "dashboard" | "briefing" | "tasks" | "calendar" | "library" | "clients" | "settings" | "billing" | "usage" | "customers" | "chats" | "engagement" | "sessions" | "evidence" | "reports" | "runs";
@@ -28,19 +29,17 @@ export type NavItem = {
   /** What the count is, read out: "3 waiting on you". */
   countLabel?: string;
 };
-export type NavGroup = { id: "primary" | "management" | "growth" | "consulting" | "engineering" | "intelligence"; label: string; items: NavItem[] };
+export type NavGroup = { id: "primary" | "management" | "growth" | "consulting" | "intelligence"; label: string; items: NavItem[] };
 
 export type NavInput = {
   agents: RailAgent[];
-  /** The server's answer to "may this person open Engineering OS here". */
-  engineeringOs: boolean;
   counts?: NavCounts;
 };
 
 const present = <T,>(items: (T | false | null | undefined)[]): T[] => items.filter((item): item is T => Boolean(item));
 
 /** Every group in order, then the ones with nothing in them left out. */
-export function navigation({ agents, engineeringOs, counts = {} }: NavInput): NavGroup[] {
+export function navigation({ agents, counts = {} }: NavInput): NavGroup[] {
   const live = agents.filter(isLiveAgent).sort((a, b) => a.sort - b.sort);
   const calendar = live.filter((agent) => agent.slug === DEALMAKER).flatMap((agent) => agentTabs(agent).filter((tab) => tab.tab === "calendar"))[0];
   const groups: NavGroup[] = [
@@ -60,7 +59,6 @@ export function navigation({ agents, engineeringOs, counts = {} }: NavInput): Na
       id: "management",
       label: "Management",
       items: present<NavItem>([
-        engineeringOs && { id: "library", label: "Agents & Skills", href: LIBRARY_PATH, icon: "library" },
         { id: "clients", label: "Clients", href: "/app/clients", icon: "clients" },
         { id: "settings", label: "Settings", href: "/app/settings", icon: "settings", aliases: ["/app/controls", "/app/team", "/app/profile", "/app/connections"] },
         { id: "billing", label: "Billing", href: "/app/billing", icon: "billing" },
@@ -86,9 +84,6 @@ export function navigation({ agents, engineeringOs, counts = {} }: NavInput): Na
         { id: "chats", label: "Chats", href: "/app/chats", icon: "chats" },
       ]),
     },
-    { id: "consulting", label: "Consulting", items: present<NavItem>([engineeringOs && { id: "engagement", label: "Example engagement", href: ENGINEERING_OS_PATH, icon: "engagement", exact: true }]) },
-    // Nothing here works yet, so the group is not drawn. Phases 15 to 18 fill it.
-    { id: "engineering", label: "Engineering", items: [] },
     {
       id: "intelligence",
       label: "Intelligence",
@@ -101,6 +96,14 @@ export function navigation({ agents, engineeringOs, counts = {} }: NavInput): Na
     },
   ];
   return groups.filter((group) => group.items.length > 0);
+}
+
+/** Engineering OS, on admin.vistrial.io. Later phases add their pages here, each when it works. */
+export function osNavigation(): NavGroup[] {
+  return [
+    { id: "consulting", label: "Consulting", items: [{ id: "engagement", label: "Example engagement", href: ENGINEERING_OS_PATH, icon: "engagement", exact: true }] },
+    { id: "management", label: "Management", items: [{ id: "library", label: "Agents & Skills", href: LIBRARY_PATH, icon: "library" }] },
+  ];
 }
 
 const under = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`);

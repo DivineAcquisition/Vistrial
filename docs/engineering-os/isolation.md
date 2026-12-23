@@ -3,8 +3,8 @@
 Built in Phase 03. Engineering OS is **off everywhere unless someone turns it on for one development deployment**,
 and it can only ever show invented data. Production refuses it whatever is set.
 
-- Page: `/app/engineering-os` (`src/app/(product)/app/engineering-os/page.tsx`)
-- Way in: one Library row in the sidebar, drawn only for people the backend says may open it
+- Page: `/admin/os`, on the team's address (`address.md`)
+- Way in: a row on the admin desk, and a link in the app's sidebar for the Vistrial team
 - Screenshots without signing in: `/dev/engineering-os?state=operator` (development server only)
 
 ## 1. Who gets in
@@ -116,11 +116,10 @@ sign-in needs Clerk.
    `development`, `ENGINEERING_OS_DEPLOYMENT` = that deployment's address.
 4. Put the same two lines in `.env.local`, next to the development keys. Restart `npm run dev`.
 5. Once: `npx convex run staffAdmin:enroll '{"userId":"<your user id>","role":"platform_admin"}'`
-6. Seed with your user id as `operator`. Copy Meridian's `workspaceId` from the answer.
-7. Open `/admin`, paste it, give a reason and create the grant.
-8. Open `/app`, choose **Engineering OS demo (synthetic)** in the organization menu, then **Engineering OS** in the
-   sidebar. Press **Mark as reviewed** and reload: it stays.
-9. Choose your own organization: the row is gone, and the address says "Not found."
+6. Seed with your user id as `operator`.
+7. Open `/admin` and choose **Engineering OS**. Say what you are working on and press **Open for 4 hours**.
+8. The example shows. Press **Mark as reviewed** and reload: it stays.
+9. Sign in as someone who is not on the team and open `/admin/os`: "Not found."
 
 Neither setting is a secret. Never paste a key into a chat or this repository.
 

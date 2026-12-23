@@ -1,6 +1,7 @@
 "use client";
 
 import { Authenticated, Unauthenticated, useMutation, useQuery } from "convex/react";
+import Link from "next/link";
 import { Component, useState, type ReactNode } from "react";
 
 import { RedirectToSignIn } from "@/components/auth/redirect-to-sign-in";
@@ -8,6 +9,7 @@ import { useConvexReady } from "@/components/providers/convex-ready";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
+import { ENGINEERING_OS_PATH } from "@/lib/shell/navigation";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 
@@ -24,7 +26,7 @@ class QuietBoundary extends Component<{ children: ReactNode }, { failed: boolean
   }
 }
 
-export function StaffDesk() {
+export function StaffDesk({ engineeringOs = false }: { engineeringOs?: boolean }) {
   const ready = useConvexReady();
   if (!ready) {
     return (
@@ -39,7 +41,7 @@ export function StaffDesk() {
     <>
       <Authenticated>
         <QuietBoundary>
-          <StaffPanel />
+          <StaffPanel engineeringOs={engineeringOs} />
         </QuietBoundary>
       </Authenticated>
       <Unauthenticated>
@@ -49,7 +51,25 @@ export function StaffDesk() {
   );
 }
 
-function StaffPanel() {
+/** The way to Engineering OS, for people the server has just said are on the team. Where it is off, that is said, not hidden. */
+export function EngineeringOsCard({ on }: { on: boolean }) {
+  const frame = "grid gap-0.5 rounded-[12px] border border-border bg-card px-4 py-3 text-sm";
+  if (!on)
+    return (
+      <div className={frame}>
+        <p className="font-medium text-strong">Engineering OS</p>
+        <p className="text-muted-foreground">Switched off here. It runs only on the development site, with invented data.</p>
+      </div>
+    );
+  return (
+    <Link href={ENGINEERING_OS_PATH} className={`${frame} hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring`}>
+      <span className="font-medium text-strong">Engineering OS</span>
+      <span className="text-muted-foreground">Agents & Skills and the example engagement. Invented data only.</span>
+    </Link>
+  );
+}
+
+function StaffPanel({ engineeringOs }: { engineeringOs: boolean }) {
   const grants = useQuery(api.staff.listMine, {});
   const platform = useQuery(api.platform.get, {});
   const grant = useMutation(api.staff.grant);
@@ -60,8 +80,10 @@ function StaffPanel() {
   const [opened, setOpened] = useState("");
   const [error, setError] = useState("");
 
+  // Refused callers never get this far: the query throws and the boundary above says "Not found."
   return (
     <div className="grid gap-6">
+      {grants ? <EngineeringOsCard on={engineeringOs} /> : null}
       <form
         className="grid gap-3"
         onSubmit={(event) => {

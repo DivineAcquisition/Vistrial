@@ -22,7 +22,7 @@ import {
   type LucideIcon,
 } from "@/components/icons";
 import { LiveChatList } from "@/components/chat/chat-library";
-import { EngineeringOsEntry } from "@/components/engineering-os/entry";
+import { EngineeringOsLink } from "@/components/engineering-os/entry";
 import { AgentAvatar } from "@/components/live/agent-avatar";
 import { ClientPicker } from "@/components/shell/client-picker";
 import { OrganizationSwitcher } from "@/components/shell/organization-switcher";
@@ -549,5 +549,5 @@ function LiveJourneySidebar({
 }) {
   const overview = useQuery(api.home.overview, { workspaceId });
   const credits = useQuery(api.billing.status, { workspaceId });
-  return <JourneySidebarView {...props} internal={<EngineeringOsEntry workspaceId={workspaceId} pathname={props.pathname} onNavigate={props.onNavigate} />} data={{ overview, credits: credits ? { on: credits.on, balanceCents: credits.balanceCents } : undefined }} />;
+  return <JourneySidebarView {...props} internal={<EngineeringOsLink listItem onNavigate={props.onNavigate} className="nav-row min-h-8 min-w-0 gap-2 rounded-lg px-2 py-1.5 text-sm text-foreground" />} data={{ overview, credits: credits ? { on: credits.on, balanceCents: credits.balanceCents } : undefined }} />;
 }

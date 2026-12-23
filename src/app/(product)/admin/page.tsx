@@ -1,17 +1,20 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { connection } from "next/server";
 
 import { ThemeToggle } from "@/components/app/theme-toggle";
 import Logo from "@/components/brand/logo";
 import { StaffDesk } from "@/components/shell/staff-desk";
 import { PageHeader } from "@/components/ui/page-header";
+import { webEnvironment } from "@/lib/engineering-os/environment";
 
 export const metadata: Metadata = {
   title: "Staff",
   robots: { index: false, follow: false },
 };
 
-export default function StaffPage() {
+export default async function StaffPage() {
+  await connection();
   return (
     <div className="min-h-dvh overflow-x-hidden bg-background text-foreground">
       <header className="flex items-center justify-between border-b border-border px-4 py-3">
@@ -33,7 +36,7 @@ export default function StaffPage() {
           Form submissions
           <span className="hidden text-muted-foreground sm:inline">Requests, contacts, and reports from the public site</span>
         </Link>
-        <StaffDesk />
+        <StaffDesk engineeringOs={webEnvironment().ok} />
       </main>
     </div>
   );

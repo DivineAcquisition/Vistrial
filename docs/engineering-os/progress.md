@@ -411,3 +411,22 @@ offered no switch. 172 files, 1,481 tests, lint, types, build and the secret sca
 
 **To use it, a person must be enrolled** on the deployment they sign in to: `staffAdmin:enroll`, run by someone with access to
 it. The team's own area also needs two-factor sign-in.
+
+## Engineering OS moves to admin.vistrial.io
+
+The owner's decision, after weighing the app, a new address and admin. Not a numbered phase. See `address.md`.
+
+- `/app/engineering-os/...` became `/admin/os/...`. The old addresses are gone; they only ever opened in development
+- Its own frame and list of pages. The customer app's list has nothing of it, only a link for the team where it is on
+- A person opens a workspace from the page itself, with a reason and an end. Before, they pasted an id on the admin desk
+- `staff.engineeringOsDesk` and `staff.openEngineeringOs` added. No table, field, role or generated file changed
+- Changed with it: outside the team, nobody gets the new layout in development any more, as in production
+
+**Checked** in a browser against a backend on this machine, with an invented sign-in: the app's link, the admin desk,
+opening with and without a proper reason, the example, the library, an agent, a result, refresh and Back; 390, 768 and
+1440 px; a customer is refused and shown nothing; switched off, the desk says so and the app has no link.
+173 files, 1,489 tests, lint, types, build and the secret scan pass. The production build answers 404 for these pages.
+
+**Not checked:** a real Clerk sign-in with a second factor. That needs a person (`isolation.md`, section 5).
+
+**Rollback:** revert the commit. No data to undo.

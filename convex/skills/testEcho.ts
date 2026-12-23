@@ -15,6 +15,7 @@ export const testEcho: SkillModule = {
   slug: TEST_SKILL,
   agentSlug: TEST_AGENT,
   name: "Test echo",
+  version: 1,
   devOnly: true,
   tools: ["profile.read", "test.echo", "asset.create"],
   output: { assetKind: "researchReport", title: "Test echo" },

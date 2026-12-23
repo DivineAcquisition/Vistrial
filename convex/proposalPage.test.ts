@@ -12,6 +12,7 @@ import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import type { ProposalView } from "./lib/dealmaker/proposalView";
 import schema from "./schema";
+import { archiveAgent } from "../src/lib/testing/archive-agent";
 
 const modules = import.meta.glob(["./**/*.ts", "!./**/*.test.ts"]);
 const NOW = Date.UTC(2026, 10, 14, 15);
@@ -120,6 +121,11 @@ describe("the lead's proposal page", () => {
     await s.t.mutation(internal.proposalPage.nudges, {});
     expect(await s.t.run((ctx) => ctx.db.query("dealmakerDrafts").collect())).toHaveLength(1);
     vi.advanceTimersByTime(3 * DAY + 1);
+    // Archived here, Dealmaker drafts nothing.
+    const bringBack = await archiveAgent(s.t, s.workspaceId, "sales-conversion");
+    await s.t.mutation(internal.proposalPage.nudges, {});
+    expect(await s.t.run((ctx) => ctx.db.query("dealmakerDrafts").collect())).toHaveLength(1);
+    await bringBack();
     await s.t.mutation(internal.proposalPage.nudges, {});
     await s.t.mutation(internal.proposalPage.nudges, {});
     const drafts = await s.t.run((ctx) => ctx.db.query("dealmakerDrafts").collect());

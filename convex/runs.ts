@@ -11,8 +11,9 @@ import { workspaceMutation, workspaceQuery } from "./lib/builders";
 import { writeAudit } from "./lib/audit";
 import { PLATFORM_CEILING, SOFT_WARNING_RATIO, capScope, dayKey, overCap } from "./lib/caps";
 import { addDaySpend, daySpend } from "./lib/capRows";
-import { currentAgentSlug, isAgentLive } from "./catalog";
+import { CATALOG, currentAgentSlug, isAgentLive } from "./catalog";
 import { assertClaims, assertSourcesExist } from "./lib/evidence";
+import { SYNTHETIC_WORDS } from "./lib/engineeringOs/environment";
 import { notFound, userError } from "./lib/errors";
 import { ModelError, NO_SPEND, complete, type Spend } from "./lib/modelRouter";
 import { driveTools } from "./lib/integrations/google/driveTools";
@@ -22,7 +23,7 @@ import { markOf, parseModelRoute } from "./lib/models";
 import { INJECTION_FIXTURE, TEST_SKILL, devSkillsEnabled, isActionTool, isCollectTool, wrapUntrusted } from "./lib/registry";
 import { collectResult, type Platform } from "./lib/researchShapes";
 import { saveSourceRef, setSourceStatus } from "./lib/sourceRefs";
-import { writeFact } from "./lib/facts";
+import { cleanFactValue, writeFact } from "./lib/facts";
 import { estimateCents } from "./lib/estimate";
 import { MUTATION_TOOLS as MI_TOOLS } from "./skills/marketIntelligence/tools";
 import { OFFER_TOOLS } from "./skills/offerIntelligence/tools";
@@ -44,11 +45,14 @@ import { assertDeclared, skillFor } from "./lib/skills";
 import { assertCanSpend, chargeUsage } from "./lib/billing";
 import { requireSpendApproval } from "./lib/approvals";
 import { runChanged } from "./lib/briefing";
+import { lifecycleStop, revisionsOf, stopWords } from "./lib/agentLifecycle";
 
 const OPEN = new Set(["queued", "running", "waiting"]);
 
 /** Every skill's code-only tools, by slug. */
-const MUTATION_TOOLS = { ...MI_TOOLS, ...OFFER_TOOLS, ...GD_MUTATION_TOOLS, ...CREATIVE_TOOLS, ...LP_MUTATION_TOOLS, ...LPB_MUTATION_TOOLS, ...PROPOSER_TOOLS, ...TREND_TOOLS, ...PF_MUTATION_TOOLS, ...PBS_MUTATION_TOOLS, ...DBR_MUTATION_TOOLS , ...FU_MUTATION_TOOLS, ...CR_MUTATION_TOOLS, ...OBP_MUTATION_TOOLS, ...PA_MUTATION_TOOLS };
+// Read when a tool runs, not when this file loads: the skills import this file too, and whichever loads first would
+// otherwise find some of these not there yet.
+export const mutationTools = () => ({ ...MI_TOOLS, ...OFFER_TOOLS, ...GD_MUTATION_TOOLS, ...CREATIVE_TOOLS, ...LP_MUTATION_TOOLS, ...LPB_MUTATION_TOOLS, ...PROPOSER_TOOLS, ...TREND_TOOLS, ...PF_MUTATION_TOOLS, ...PBS_MUTATION_TOOLS, ...DBR_MUTATION_TOOLS , ...FU_MUTATION_TOOLS, ...CR_MUTATION_TOOLS, ...OBP_MUTATION_TOOLS, ...PA_MUTATION_TOOLS });
 
 type StopReason = "cap" | "error" | "cancelled" | "halted" | "done";
 
@@ -89,6 +93,12 @@ async function stopRun(
   });
   // The Briefing hears of it, and any draft the run made joins the approvals queue.
   await runChanged(ctx, run._id);
+}
+
+/** What the agent's or skill's state in this organization says about a run already under way. */
+function runStop(ctx: QueryCtx, run: Doc<"agentRuns">) {
+  const version = run.skillVersion ?? skillFor(run.skillSlug)?.version;
+  return lifecycleStop(ctx, { workspaceId: run.workspaceId, agentSlug: run.agentSlug, ...(version ? { skill: { slug: run.skillSlug, version } } : {}), asked: { revisions: run.lifecycle } });
 }
 
 /** The person who started the run must still be an active member, or the run stops. */
@@ -321,6 +331,7 @@ export async function startRunFor(
     projectId,
     inputRef,
     clientId,
+    clientAnswers,
     ...input
   }: {
     workspaceId: Id<"workspaces">;
@@ -339,6 +350,8 @@ export async function startRunFor(
     inputRef?: string;
     /** The client the run is for, when it has no project to take one from. The caller has already checked it. */
     clientId?: Id<"clients">;
+    /** What was said about that client, by question key. Dropped when the run is not for a client. */
+    clientAnswers?: Record<string, string>;
     mode?: "thorough" | "fast";
     /** The model a person picked for this run. Missing means the one they last chose for this kind of work, else the platform's route. */
     model?: string;
@@ -348,6 +361,8 @@ export async function startRunFor(
     fixedModel?: string;
   },
 ) {
+  // Nothing runs in a synthetic organization, whoever asks: this is the only door to paid model work.
+  if ((await ctx.db.get(workspaceId))?.synthetic) throw userError(SYNTHETIC_WORDS, "not_allowed");
   if (checkCredit && !free) await assertCanSpend(ctx, workspaceId);
   requireWork(role);
   const project = projectId ? await ctx.db.get(projectId) : null;
@@ -386,6 +401,9 @@ export async function startRunFor(
     .unique();
   if (!link || link.state === "off") throw userError(`Turn on the ${agent.name} first.`);
   if (skill.agentSlug !== agent.slug) notFound();
+  const version = { slug: skill.slug, version: skill.version };
+  const stopped = await lifecycleStop(ctx, { workspaceId, agentSlug: agent.slug, skill: version });
+  if (stopped) throw userError(stopWords(stopped));
   const gate = await controls(ctx, workspaceId);
   // A dearer chosen model may spend more, in step with its price, and the spending limit is judged against that.
   const caps = await capsFor(ctx, { workspaceId, agentSlug: args.agentSlug, skillSlug: args.skillSlug, choice: modelChoice, mode: args.mode });
@@ -398,6 +416,8 @@ export async function startRunFor(
     workspaceId: workspaceId,
     agentSlug: args.agentSlug,
     skillSlug: args.skillSlug,
+    skillVersion: skill.version,
+    lifecycle: await revisionsOf(ctx, workspaceId, agent.slug, version),
     status: blocked ? "stopped" : "queued",
     startedBy: userId,
     inputRef: project?._id ?? inputRef ?? args.skillSlug,
@@ -411,7 +431,7 @@ export async function startRunFor(
     outputTokens: 0,
     ...(free ? { free: true } : {}),
     ...(free && packageId ? { packageId, ...(capCentsOverride !== undefined ? { capCentsOverride } : {}) } : {}),
-    ...(runClient ? { clientId: runClient } : {}),
+    ...(runClient ? { clientId: runClient, ...(clientAnswers ? { clientAnswers } : {}) } : {}),
   });
   await writeAudit(ctx, {
     workspaceId: workspaceId,
@@ -432,6 +452,12 @@ export async function startRunFor(
   return id;
 }
 
+/** Work that exists but no screen offers (trend reading, the weekly plan): an agent starts it on its own schedule. */
+function onlyOnSchedule(skillSlug: string) {
+  const skill = skillFor(skillSlug);
+  return Boolean(skill && !skill.devOnly) && !CATALOG.some((agent) => agent.skills.some((row) => row.slug === skillSlug));
+}
+
 export const start = workspaceMutation({
   args: {
     agentSlug: v.string(),
@@ -443,8 +469,12 @@ export const start = workspaceMutation({
     /** The model family picked for this run: claude, gpt or gemini. Missing means the organization's default. */
     model: v.optional(v.string()),
   },
-  handler: async (ctx, { projectId, ...input }) =>
-    startRunFor(ctx, { workspaceId: ctx.workspaceId, userId: ctx.identity.subject, role: ctx.member.role, projectId, ...input }),
+  handler: async (ctx, { projectId, ...input }) => {
+    if (onlyOnSchedule(input.skillSlug)) notFound();
+    // Work with no project is the organization's own, so it is not for someone who may not see that.
+    if (!projectId) ctx.clients.require(undefined);
+    return startRunFor(ctx, { workspaceId: ctx.workspaceId, userId: ctx.identity.subject, role: ctx.member.role, projectId, ...input });
+  },
 });
 
 export const stop = workspaceMutation({
@@ -531,6 +561,17 @@ export const prepare = internalMutation({
     const skill = skillFor(run.skillSlug);
     if (!skill) {
       await recordFailure(ctx, run, index, idempotencyKey, "skill_unavailable", "tool");
+      return { done: true as const };
+    }
+    // A run finishes on the version it started on. When that version is gone it stops, rather than carry on under another.
+    if (run.skillVersion !== undefined && run.skillVersion !== skill.version) {
+      await recordFailure(ctx, run, index, idempotencyKey, "skill_version_changed", "tool");
+      return { done: true as const };
+    }
+    // Archived, or changed, since this run was started. What it already made stays; nothing more is done.
+    const stopped = await runStop(ctx, run);
+    if (stopped) {
+      await recordFailure(ctx, run, index, idempotencyKey, stopped.code, "tool");
       return { done: true as const };
     }
     const next = await skill.nextStep({
@@ -766,9 +807,15 @@ export const commitTool = internalMutation({
     if (!OPEN.has(run.status)) return { status: run.status };
     assertDeclared(run.skillSlug, args.toolSlug);
     const steps = await stepCount(ctx, run);
+    // Asked again here, in the same transaction as the tool's own effect.
+    const stopped = await runStop(ctx, run);
+    if (stopped) {
+      await recordFailure(ctx, run, args.index, args.idempotencyKey, stopped.code, "tool", NO_SPEND, 0, args.toolSlug, args.phase);
+      return { status: "failed" as const };
+    }
 
     const phase = args.phase ? { phase: args.phase } : {};
-    const handler = MUTATION_TOOLS[args.toolSlug];
+    const handler = mutationTools()[args.toolSlug];
     if (handler) {
       // A code-only tool: it reads and writes the database, never the network or a model.
       const outcome = await handler(ctx, run, [...steps].sort((a, b) => a.index - b.index));
@@ -1251,7 +1298,8 @@ export const askTimeout = internalMutation({
 
 /**
  * An Owner, Admin or Member answers the question a run is waiting on. The answer is saved as a verified business
- * fact, because the person stated it, and the run picks up where it stopped.
+ * fact, because the person stated it, and the run picks up where it stopped. An answer about a client stays on
+ * the client's run: a fact is about the organization, and every member can read it.
  */
 export const answer = workspaceMutation({
   args: { runId: v.id("agentRuns"), questionId: v.string(), answer: v.string() },
@@ -1262,15 +1310,20 @@ export const answer = workspaceMutation({
     if (run.status !== "waiting" || run.waitingFor?.questionId !== args.questionId) {
       throw userError("That question has already been answered or has changed.");
     }
-    await writeFact(ctx, {
-      workspaceId: ctx.workspaceId,
-      factKey: run.waitingFor.questionKey,
-      value: args.answer,
-      sourceType: "owner",
-      sourceReference: `run:${run._id}`,
-      recordedBy: ctx.identity.subject,
-      verifiedBy: ctx.identity.subject,
-    });
+    if (run.clientId) {
+      const value = cleanFactValue(args.answer);
+      await ctx.db.patch(run._id, { clientAnswers: { ...run.clientAnswers, [run.waitingFor.questionKey]: value } });
+    } else {
+      await writeFact(ctx, {
+        workspaceId: ctx.workspaceId,
+        factKey: run.waitingFor.questionKey,
+        value: args.answer,
+        sourceType: "owner",
+        sourceReference: `run:${run._id}`,
+        recordedBy: ctx.identity.subject,
+        verifiedBy: ctx.identity.subject,
+      });
+    }
     await ctx.db.patch(run._id, {
       status: "running",
       waitingFor: undefined,

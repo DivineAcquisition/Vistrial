@@ -98,6 +98,7 @@ export const dealBriefing: SkillModule = {
   slug: SKILL_SLUG,
   agentSlug: AGENT_SLUG,
   name: "Deal Briefing",
+  version: 1,
   devOnly: false,
   needsProject: true,
   reserveCents: 8,

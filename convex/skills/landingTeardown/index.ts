@@ -121,6 +121,7 @@ export const landingTeardown: SkillModule = {
   slug: SKILL_SLUG,
   agentSlug: "growth-architect",
   name: "Landing Page Teardown",
+  version: 1,
   devOnly: false,
   needsProject: true,
   reserveCents: 45,

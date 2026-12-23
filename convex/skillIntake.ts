@@ -338,6 +338,7 @@ export const start = workspaceMutation({
     const forClient = row.clientId ? { clientId: row.clientId } : {};
     const base = { workspaceId: ctx.workspaceId, userId: ctx.identity.subject, role: ctx.member.role, agentSlug: row.agentSlug, skillSlug: skill, ...forClient };
     let projectId: Id<"researchProjects"> | undefined;
+    let clientAnswers: Record<string, string> | undefined;
     if (skill === "growth-diagnostics") {
       const goal = clean(answers.goal ?? "", MAX_GOAL);
       const current = await currentGoal(ctx, ctx.workspaceId);
@@ -363,6 +364,9 @@ export const start = workspaceMutation({
       });
     } else if (row.clientId) {
       // A client's offer is not a fact about the organization, and does not become one of its offer cards here.
+      // What was said goes with the client's run, which reads it in place of the organization's own.
+      const details = [answers.offer, answers.included].filter(Boolean).join(". ");
+      clientAnswers = { ...(details ? { offerDetails: details } : {}), ...(answers.acquisitionChannels ? { acquisitionChannels: answers.acquisitionChannels } : {}) };
     } else {
       const person = { workspaceId: ctx.workspaceId, sourceType: "owner" as const, recordedBy: ctx.identity.subject, verifiedBy: ctx.identity.subject };
       const details = [answers.offer, answers.included].filter(Boolean).join(". ");
@@ -375,7 +379,7 @@ export const start = workspaceMutation({
     }
     // The model fixed on the conversation goes with the run it starts. It is passed as the run's own, not as
     // a pick by whoever pressed Start, so pressing Start never changes what is remembered for anyone.
-    const runId = await startRunFor(ctx, { ...base, ...(projectId ? { projectId } : {}), ...(row.modelChoice ? { fixedModel: row.modelChoice } : { unattended: true }) });
+    const runId = await startRunFor(ctx, { ...base, ...(projectId ? { projectId } : {}), ...(clientAnswers ? { clientAnswers } : {}), ...(row.modelChoice ? { fixedModel: row.modelChoice } : { unattended: true }) });
     await ctx.db.patch(row._id, { status: "started", runId, ...(projectId ? { projectId } : {}), updatedAt: Date.now() });
     return { runId, projectId: projectId ?? null };
   },

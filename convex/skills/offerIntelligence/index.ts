@@ -105,6 +105,7 @@ export const offerIntelligence: SkillModule = {
   slug: SKILL_SLUG,
   agentSlug: "growth-architect",
   name: "Offer Intelligence",
+  version: 1,
   devOnly: false,
   reserveCents: 30,
   questions: QUESTIONS,

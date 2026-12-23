@@ -3,6 +3,7 @@ import type { Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import type { UserIdentity } from "convex/server";
 
+import { backendEnvironment } from "./engineeringOs/environment";
 import { notFound } from "./errors";
 
 type Ctx = QueryCtx | MutationCtx;
@@ -30,6 +31,8 @@ export async function requireMember(ctx: Ctx, workspaceId: Id<"workspaces">) {
     .withIndex("by_workspace_user", (q) => q.eq("workspaceId", workspaceId).eq("userId", identity.subject))
     .unique();
   if (!workspace || !member || !member.active) notFound();
+  // A synthetic workspace is only there while Engineering OS is on for this deployment.
+  if (workspace.synthetic && !backendEnvironment().ok) notFound();
   return { identity, member, workspaceId };
 }
 

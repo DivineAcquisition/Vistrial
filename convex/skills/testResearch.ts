@@ -29,6 +29,7 @@ export const testResearch: SkillModule = {
   slug: "test-research",
   agentSlug: TEST_AGENT,
   name: "Test research",
+  version: 1,
   devOnly: true,
   tools: ["profile.read", "web.search"],
   output: { assetKind: "researchReport", title: "Test research" },

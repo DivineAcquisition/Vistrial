@@ -12,6 +12,7 @@ import { api, internal } from "./_generated/api";
 import { AUTO_LIMITS, AUTO_TEXT } from "./autoBriefs";
 import { NOT_ALLOWED } from "./lib/errors";
 import schema from "./schema";
+import { archiveAgent } from "../src/lib/testing/archive-agent";
 
 const modules = import.meta.glob(["./**/*.ts", "!./**/*.test.ts"]);
 const person = (subject: string) => ({ subject, issuer: "https://clerk.test", tokenIdentifier: `x|${subject}`, name: subject, email: `${subject}@example.com` });
@@ -83,6 +84,10 @@ describe("automatic pre-call briefs", () => {
   it("briefs the call due within three hours once, as the person who turned it on, and posts yesterday's briefs once", async () => {
     const s = await setup();
     await s.owner.mutation(api.autoBriefs.setAuto, { workspaceId: s.workspaceId, on: true, confirmedCredits: AUTO_LIMITS.credits });
+    const bringBack = await archiveAgent(s.t, s.workspaceId, "sales-conversion");
+    await s.t.mutation(internal.autoBriefs.sweep, {});
+    expect(await briefs(s)).toHaveLength(0);
+    await bringBack();
     await s.t.mutation(internal.autoBriefs.sweep, {});
     await s.t.mutation(internal.autoBriefs.sweep, {});
     let rows = await briefs(s);

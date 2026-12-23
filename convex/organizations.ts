@@ -11,6 +11,7 @@ import { cancelOpen } from "./controls";
 import { ownerMutation, signedInMutation, signedInQuery, workspaceQuery } from "./lib/builders";
 import { EXTRA_ORG, accountFor, billingOn, billingOwner, extraOrgsOpen } from "./lib/billing";
 import { dollarWords } from "./lib/credits";
+import { backendEnvironment } from "./lib/engineeringOs/environment";
 import { notFound, userError } from "./lib/errors";
 import { createWorkspaceFor } from "./lib/newWorkspace";
 import { ADD_ORGANIZATION_CLOSED, MAX_ORGANIZATIONS, accountMember, addingOrganizationsOpen, organizationsOf } from "./lib/organizations";
@@ -33,10 +34,16 @@ export const mine = signedInQuery({
     const organizations = [];
     /** Archived organizations, for their Owners only: read-only, and they can be brought back. */
     const archived = [];
+    /** Accounts of synthetic organizations that are closed here (Engineering OS off): not listed either. */
+    const closed = new Set<string>();
     for (const member of memberships) {
       if (!member.active) continue;
       const workspace = await ctx.db.get(member.workspaceId);
       if (!workspace) continue;
+      if (workspace.synthetic && !backendEnvironment().ok) {
+        if (workspace.accountId) closed.add(workspace.accountId);
+        continue;
+      }
       if (workspace.status !== "active") {
         if (isOwner(member.role)) archived.push({ workspaceId: workspace._id, name: workspace.name, accountId: workspace.accountId ?? null, archivedAt: workspace.archivedAt ?? null });
         continue;
@@ -62,7 +69,7 @@ export const mine = signedInQuery({
       .take(50);
     const accounts = [];
     for (const row of accountRows) {
-      if (!row.active) continue;
+      if (!row.active || closed.has(row.accountId)) continue;
       const account = await ctx.db.get(row.accountId);
       if (!account) continue;
       const count = (await organizationsOf(ctx, account._id)).length;

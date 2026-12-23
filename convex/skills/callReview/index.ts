@@ -52,6 +52,7 @@ export const callReview: SkillModule = {
   slug: SKILL_SLUG,
   agentSlug: AGENT_SLUG,
   name: "Conversation Intelligence",
+  version: 1,
   devOnly: false,
   needsProject: true,
   reserveCents: 20,

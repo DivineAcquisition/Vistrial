@@ -36,6 +36,7 @@ import {
 } from "./lib/crmActions";
 import { notFound, userError } from "./lib/errors";
 import { isAdmin, isOwner } from "./lib/roles";
+import { lifecycleStop, stopWords } from "./lib/agentLifecycle";
 
 export const ACTING_OFF_WORDS = "An Owner has not let Vistrial act in this HighLevel sub-account. Turn on acting on the HighLevel page first.";
 export const ORG_OFF_WORDS = "An Owner has stopped every CRM action for this organization.";
@@ -260,6 +261,8 @@ export const propose = workspaceMutation({
  */
 export async function proposeAgentAction(ctx: Ctx, args: { workspaceId: Id<"workspaces">; clientId?: Id<"clients">; agentSlug: string; why: string } & ActionInput) {
   const { workspaceId, clientId, agentSlug, why, ...input } = args;
+  const stopped = await lifecycleStop(ctx, { workspaceId, agentSlug });
+  if (stopped) throw userError(stopWords(stopped));
   const connection = await connectionOf(ctx, workspaceId, clientId);
   if (!connection) throw userError("HighLevel is not connected here.");
   return proposeAction(ctx, connection, input, why, "agent", { agentSlug });
@@ -471,6 +474,12 @@ export const claim = internalMutation({
   handler: async (ctx, args) => {
     const action = await ctx.db.get(args.actionId);
     if (!action || action.state !== "approved") return null;
+    // An agent's own change is not made once that agent is archived, even one already approved.
+    const stopped = action.agentSlug ? await lifecycleStop(ctx, { workspaceId: action.workspaceId, agentSlug: action.agentSlug, asked: { at: action.proposedAt } }) : null;
+    if (stopped) {
+      await ctx.db.patch(action._id, { state: "cancelled", resultCode: stopped.code });
+      return null;
+    }
     const connection = await ctx.db.get(action.connectionId);
     if (!connection || (await gate(ctx, connection, action.kind))) {
       await ctx.db.patch(action._id, { state: "cancelled", resultCode: "acting_off" });

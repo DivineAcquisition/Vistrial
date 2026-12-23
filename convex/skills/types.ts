@@ -52,6 +52,11 @@ export type SkillModule = {
   /** The agent this skill belongs to. A run must be started on that agent. */
   agentSlug: string;
   name: string;
+  /**
+   * Goes up when the skill's prompt, steps, tools or checks change in a way that would make a run half done under
+   * the old ones wrong to finish under the new. A run keeps the version it started on and never moves to another.
+   */
+  version: number;
   /** The run must be started on a research project in the same workspace. */
   needsProject?: boolean;
   /** Runs only where ALLOW_DEV_SKILLS is "true". */

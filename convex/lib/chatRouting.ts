@@ -60,8 +60,15 @@ export function routeScores(text: string): Record<ChatRoute, number> {
   return out;
 }
 
+/**
+ * A channel or media plan is work none of the three does, so it is asked about: "90-day" alone would otherwise
+ * send "a 90-day marketing channel plan" to a growth diagnosis.
+ */
+const NO_SKILL_YET = /\b(channels?|media|campaigns?|marketing) (plan|strategy|mix|roadmap)\b|\b(which|what|best) (marketing )?channels?\b/;
+
 /** The one skill that clearly leads, or null when nothing does or two tie. */
 export function routeIntent(text: string): ChatRoute | null {
+  if (NO_SKILL_YET.test(text.toLowerCase().replace(/\s+/g, " "))) return null;
   const scores = routeScores(text);
   const ranked = [...CHAT_ROUTES].sort((a, b) => scores[b] - scores[a]);
   if (scores[ranked[0]] === 0 || scores[ranked[0]] === scores[ranked[1]]) return null;

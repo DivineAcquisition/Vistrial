@@ -2,6 +2,7 @@
  * Landing Page Build's code steps: gather everything Vistrial knows about the business (no website to read),
  * check the page against the framework, and save it. The model only writes; these decide what counts.
  */
+import { approvedReportsFor } from "../../lib/approvedReports";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx } from "../../_generated/server";
 import { latest, latestDone, recordOf } from "../marketIntelligence/records";
@@ -101,11 +102,7 @@ const context: MutationTool = async (ctx, run) => {
   }
 
   // The approved research: its claims, as the approved version states them.
-  const reports = await ctx.db
-    .query("assets")
-    .withIndex("by_workspace_kind_status", (q) => q.eq("workspaceId", run.workspaceId).eq("kind", "marketReport").eq("status", "approved"))
-    .order("desc")
-    .take(2);
+  const reports = await approvedReportsFor(ctx, { workspaceId: run.workspaceId, clientId: run.clientId }, 2);
   let claims = 0;
   for (const report of reports) {
     const version = await ctx.db

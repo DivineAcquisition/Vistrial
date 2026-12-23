@@ -61,6 +61,8 @@ export const list = workspaceQuery({
         v.literal("callReview"),
         v.literal("objectionPlaybook"),
         v.literal("proposal"),
+        v.literal("landingPage"),
+        v.literal("pageTeardown"),
       ),
     ),
   },

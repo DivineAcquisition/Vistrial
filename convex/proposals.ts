@@ -17,7 +17,7 @@ import { notFound, userError } from "./lib/errors";
 import { capsFor, previewChoice, skillNeeds } from "./lib/modelChoice";
 import { itemsOf } from "./lib/playbook";
 import { requireWork } from "./lib/roles";
-import { pageUrl, paymentReadiness } from "./proposalPage";
+import { pageState, pageUrl, paymentReadiness } from "./proposalPage";
 import { startRunFor } from "./runs";
 import { PROPOSAL_LIMITS, SKILL_SLUG } from "./skills/proposalArchitect/shapes";
 
@@ -49,7 +49,7 @@ async function stateOf(ctx: Pick<QueryCtx, "db">, row: Doc<"proposals">): Promis
 }
 
 async function shown(ctx: Pick<QueryCtx, "db">, row: Doc<"proposals">, canRequest: boolean) {
-  const asset = row.assetId ? await ctx.db.get(row.assetId) : null;
+  const page = await pageState(ctx, row);
   return {
     id: row._id,
     reviewId: row.reviewId,
@@ -57,7 +57,9 @@ async function shown(ctx: Pick<QueryCtx, "db">, row: Doc<"proposals">, canReques
     state: await stateOf(ctx, row),
     view: row.view ?? null,
     /** A person approved it in the approvals queue: it may now be shared. */
-    approved: asset?.status === "approved",
+    approved: page.open,
+    /** A person changed the text afterwards, so the page is closed and a new proposal is needed. */
+    edited: !page.open && page.edited,
     share: row.token
       ? {
           url: pageUrl(row.token),
@@ -67,6 +69,7 @@ async function shown(ctx: Pick<QueryCtx, "db">, row: Doc<"proposals">, canReques
           firstViewedAt: row.firstViewedAt ?? null,
           acceptedAt: row.acceptedAt ?? null,
           acceptedName: row.acceptedName ?? null,
+          acceptedVersion: row.acceptedVersion ?? null,
           wonStep: row.wonStep ?? null,
           nudged: Boolean(row.nudgedAt),
         }

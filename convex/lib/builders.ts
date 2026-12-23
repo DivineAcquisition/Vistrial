@@ -12,6 +12,7 @@ import { internal } from "../_generated/api";
 import { requireGrant, requireIdentity, requireMember, requireStaff } from "./access";
 import { guardDb } from "./clientGuard";
 import { clientScopeFor, narrowScope, scopeValidator, type ClientScope, type ScopeArg } from "./clients";
+import { SYNTHETIC_WORDS } from "./engineeringOs/environment";
 import { notAllowed, notFound, userError } from "./errors";
 import { isAdmin, isOwner, roleOf, type Role } from "./roles";
 
@@ -83,10 +84,14 @@ export const ARCHIVED_WORDS = "This organization is archived, so nothing in it c
  * An archived organization is read-only. The refusal lives in the builders, so a new mutation or action
  * cannot forget it. The few writes that must work while archived (bringing it back, exporting it) say so
  * with `archivedToo`.
+ *
+ * A synthetic organization (Engineering OS, development only) refuses every change the same way, so nothing
+ * done in it can reach a provider, a model or a bill. Only Engineering OS's own write says `syntheticToo`.
  */
-async function refuseArchived(ctx: MutationCtx & MemberAccess) {
+async function refuseReadOnly(ctx: MutationCtx & MemberAccess, allow: { archivedToo?: boolean; syntheticToo?: boolean } = {}) {
   const workspace = await ctx.db.get(ctx.workspaceId);
-  if (workspace?.status === "archived") throw userError(ARCHIVED_WORDS, "not_allowed");
+  if (workspace?.status === "archived" && !allow.archivedToo) throw userError(ARCHIVED_WORDS, "not_allowed");
+  if (workspace?.synthetic && !allow.syntheticToo) throw userError(SYNTHETIC_WORDS, "not_allowed");
 }
 
 /**
@@ -95,13 +100,15 @@ async function refuseArchived(ctx: MutationCtx & MemberAccess) {
  */
 export function workspaceMutation<V extends AnyValidators, R>(def: {
   args: V;
+  /** True only for a write Engineering OS makes to its own synthetic example. */
+  syntheticToo?: boolean;
   handler: (ctx: MutationCtx & MemberAccess, args: ObjectType<V>) => R;
 }) {
   return selfMutation({
     args: def.args,
     handler: async (ctx, args) => {
       if (ctx.role === "viewer") notAllowed();
-      await refuseArchived(ctx);
+      await refuseReadOnly(ctx, { syntheticToo: def.syntheticToo });
       return def.handler(ctx, args);
     },
   });
@@ -116,7 +123,7 @@ export function adminMutation<V extends AnyValidators, R>(def: {
     args: def.args,
     handler: async (ctx, args) => {
       if (!isAdmin(ctx.role)) notAllowed();
-      await refuseArchived(ctx);
+      await refuseReadOnly(ctx);
       return def.handler(ctx, args);
     },
   });
@@ -132,7 +139,7 @@ export function ownerMutation<V extends AnyValidators, R>(def: {
     args: def.args,
     handler: async (ctx, args) => {
       if (!isOwner(ctx.role)) notAllowed();
-      if (!def.archivedToo) await refuseArchived(ctx);
+      await refuseReadOnly(ctx, { archivedToo: def.archivedToo });
       return def.handler(ctx, args);
     },
   });
@@ -202,8 +209,10 @@ function actionFor<V extends AnyValidators, R>(
       if (!identity) notFound();
       const { workspaceId, ...rest } = args;
       // An action has no database of its own, so membership is read through a query, like everything else it reads.
-      const stored: { role: string; archived: boolean } | null = await ctx.runQuery(internal.access.memberRole, { workspaceId, userId: identity.subject });
+      const stored: { role: string; archived: boolean; synthetic: boolean } | null = await ctx.runQuery(internal.access.memberRole, { workspaceId, userId: identity.subject });
       if (!stored) notFound();
+      // An action can reach a provider even when it only refreshes, so none runs in a synthetic organization.
+      if (stored.synthetic) throw userError(SYNTHETIC_WORDS, "not_allowed");
       const role = roleOf(stored.role);
       if (!viewerToo && role === "viewer") notAllowed();
       // An action that changes or starts something is refused in an archived organization; one that only reads is not.

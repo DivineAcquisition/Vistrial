@@ -97,6 +97,7 @@ export const creativeProduction: SkillModule = {
   slug: SKILL_SLUG,
   agentSlug: "growth-architect",
   name: "Creative Production",
+  version: 1,
   devOnly: false,
   reserveCents: 30,
   tools: ["cp.context", "cp.check", "cp.save"],

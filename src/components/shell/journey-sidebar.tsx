@@ -22,6 +22,7 @@ import {
   type LucideIcon,
 } from "@/components/icons";
 import { LiveChatList } from "@/components/chat/chat-library";
+import { EngineeringOsEntry } from "@/components/engineering-os/entry";
 import { AgentAvatar } from "@/components/live/agent-avatar";
 import { ClientPicker } from "@/components/shell/client-picker";
 import { OrganizationSwitcher } from "@/components/shell/organization-switcher";
@@ -320,6 +321,7 @@ export function JourneySidebarView({
   renderSearch,
   scope,
   chatList,
+  internal,
 }: {
   agents: RailAgent[];
   data: SidebarData;
@@ -330,6 +332,8 @@ export function JourneySidebarView({
   renderSearch?: (text: string, close: () => void) => React.ReactNode;
   /** The newest chats, shown when Library > Chats is opened. Rendered only then, so a closed list reads nothing. */
   chatList?: React.ReactNode;
+  /** One more Library row for the Vistrial team, on development only (Engineering OS). Draws nothing for anyone else. */
+  internal?: React.ReactNode;
 }) {
   const { overview, credits } = data;
   const [chatsOpen, setChatsOpen] = useState(false);
@@ -470,6 +474,7 @@ export function JourneySidebarView({
                 </li>
               );
             })}
+            {internal}
             {offJourney.map((agent) => (
               <li key={agent.slug}>
                 <Link href={`/app/agents/${agent.slug}`} onClick={onNavigate} className={cn(row, "text-muted-foreground")}>
@@ -540,5 +545,5 @@ function LiveJourneySidebar({
 }) {
   const overview = useQuery(api.home.overview, { workspaceId });
   const credits = useQuery(api.billing.status, { workspaceId });
-  return <JourneySidebarView {...props} data={{ overview, credits: credits ? { on: credits.on, balanceCents: credits.balanceCents } : undefined }} />;
+  return <JourneySidebarView {...props} internal={<EngineeringOsEntry workspaceId={workspaceId} pathname={props.pathname} onNavigate={props.onNavigate} />} data={{ overview, credits: credits ? { on: credits.on, balanceCents: credits.balanceCents } : undefined }} />;
 }

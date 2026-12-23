@@ -16,7 +16,7 @@ import { v } from "convex/values";
 
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
-import { internalMutation, type MutationCtx } from "./_generated/server";
+import { internalMutation, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { SALES_CONVERSION } from "./catalog";
 import { fileAgentDraft } from "./comms";
 import { appUrl } from "./emailReminders";
@@ -25,9 +25,11 @@ import { serverMutation, workspaceMutation } from "./lib/builders";
 import { proposeCrmAction } from "./lib/crm/act";
 import { notFound, userError } from "./lib/errors";
 import { requireWork } from "./lib/roles";
+import { lifecycleStop } from "./lib/agentLifecycle";
 
 export const PAGE_TEXT = {
   notApproved: "A person approves the proposal in Approvals before it can be shared.",
+  edited: "This proposal was edited after it was written, so its page no longer matches what was approved. Ask for a new proposal from the call review.",
   noName: "Type your name to accept.",
 } as const;
 
@@ -69,10 +71,22 @@ export function nudgeEmail(input: { leadName: string; sharedAt: number; url: str
   };
 }
 
-async function approved(ctx: Pick<MutationCtx, "db">, row: Doc<"proposals">) {
-  if (row.status !== "ready" || !row.view?.checksPassed || !row.assetId) return false;
-  const asset = await ctx.db.get(row.assetId);
-  return asset?.status === "approved";
+/**
+ * Whether the lead may see this proposal, and the version they would see. The page draws `view`, which the run
+ * wrote. Once a person edits the proposal, `view` is no longer what an Admin approved, so the page closes rather
+ * than show the lead words or a price nobody approved. A person's text is not shown either: it can hold the
+ * team's own notes.
+ */
+export async function pageState(ctx: Pick<QueryCtx, "db">, row: Doc<"proposals">): Promise<{ open: true; version: number } | { open: false; edited: boolean }> {
+  const asset = row.assetId ? await ctx.db.get(row.assetId) : null;
+  if (!asset) return { open: false, edited: false };
+  const versions = await ctx.db
+    .query("assetVersions")
+    .withIndex("by_workspace_asset", (q) => q.eq("workspaceId", row.workspaceId).eq("assetId", asset._id))
+    .take(100);
+  if (versions.some((version) => version.createdBy === "person")) return { open: false, edited: true };
+  if (row.status !== "ready" || !row.view?.checksPassed || asset.status !== "approved") return { open: false, edited: false };
+  return { open: true, version: asset.currentVersion };
 }
 
 /** A person shares an approved proposal: the page's link, and the email to the lead filed in Comms for a person. */
@@ -83,7 +97,8 @@ export const share = workspaceMutation({
     const row = await ctx.db.get(args.proposalId);
     if (!row || row.workspaceId !== ctx.workspaceId) notFound();
     ctx.clients.require(row.clientId);
-    if (!(await approved(ctx, row))) throw userError(PAGE_TEXT.notApproved);
+    const state = await pageState(ctx, row);
+    if (!state.open) throw userError(state.edited ? PAGE_TEXT.edited : PAGE_TEXT.notApproved);
     const token = row.token ?? newToken();
     const url = pageUrl(token);
     let draftId = row.draftId;
@@ -114,7 +129,7 @@ async function byToken(ctx: Pick<MutationCtx, "db">, token: string) {
     .query("proposals")
     .withIndex("by_token", (q) => q.eq("token", token))
     .first();
-  return row && (await approved(ctx, row)) ? row : null;
+  return row && (await pageState(ctx, row)).open ? row : null;
 }
 
 /** What the lead's page shows: the proposal, the business's name, and whether it was accepted. Changes nothing. */
@@ -171,6 +186,8 @@ export const accept = serverMutation({
     const name = args.name.replace(/\s+/g, " ").trim().slice(0, 80);
     if (!name) throw userError(PAGE_TEXT.noName);
     if (row.acceptedAt) return { acceptedAt: row.acceptedAt };
+    const state = await pageState(ctx, row);
+    if (!state.open) notFound();
     const now = Date.now();
     let wonStep: Doc<"proposals">["wonStep"];
     if (row.dealRef) {
@@ -178,8 +195,8 @@ export const accept = serverMutation({
       const outcome = await proposeCrmAction(ctx, scope, { kind: "set_status", dealId: row.dealRef, status: "won", why: `Accepted on the proposal page by "${name}".` }, { lead: row.leadName });
       wonStep = outcome.ok ? { state: "proposed", detail: "Marking the deal won waits for the Owner." } : { state: "doItYourself", detail: outcome.doItYourself };
     }
-    await ctx.db.patch(row._id, { acceptedAt: now, acceptedName: name, ...(wonStep ? { wonStep } : {}) });
-    await writeAudit(ctx, { workspaceId: row.workspaceId, actorType: "system", actorId: "proposalPage", action: "proposal.accepted", subject: row._id });
+    await ctx.db.patch(row._id, { acceptedAt: now, acceptedName: name, acceptedVersion: state.version, ...(wonStep ? { wonStep } : {}) });
+    await writeAudit(ctx, { workspaceId: row.workspaceId, actorType: "system", actorId: "proposalPage", action: "proposal.accepted", subject: row._id, count: state.version });
     return { acceptedAt: now };
   },
 });
@@ -195,7 +212,8 @@ export const nudges = internalMutation({
     for (const row of page.page) {
       if (!row.token || !row.sharedAt || row.firstViewedAt || row.acceptedAt || row.nudgedAt || !row.contactRef) continue;
       if (now - row.sharedAt < NUDGE_DAYS * DAY) continue;
-      if (!(await approved(ctx, row))) continue;
+      if (!(await pageState(ctx, row)).open) continue;
+      if (await lifecycleStop(ctx, { workspaceId: row.workspaceId, agentSlug: SALES_CONVERSION })) continue;
       const email = nudgeEmail({ leadName: row.leadName, sharedAt: row.sharedAt, url: pageUrl(row.token) });
       const nudgeDraftId = await fileAgentDraft(ctx, {
         workspaceId: row.workspaceId,

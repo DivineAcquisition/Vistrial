@@ -15,6 +15,7 @@ import { writeRequest } from "./lib/crmActions";
 import { VOICE_TEXT, consentStatement, sameName } from "./lib/dealmaker/voice";
 import { fileAgentDraft } from "./comms";
 import schema from "./schema";
+import { archiveAgent } from "../src/lib/testing/archive-agent";
 
 const modules = import.meta.glob(["./**/*.ts", "!./**/*.test.ts"]);
 const person = (subject: string) => ({ subject, issuer: "https://clerk.test", tokenIdentifier: `x|${subject}`, name: subject, email: `${subject}@example.com` });
@@ -181,6 +182,14 @@ describe("voice notes", () => {
       }),
     );
     expect(await message(owner.mutation(api.comms.submitDraft, { workspaceId, draftId }))).toBe(VOICE_TEXT.notMade);
+
+    // Archived after the audio was asked for: nothing is sent to be spoken.
+    await owner.mutation(api.voiceNotes.makeAudio, { workspaceId, draftId });
+    const bringBack = await archiveAgent(t, workspaceId, "sales-conversion");
+    await t.finishAllScheduledFunctions(() => vi.runAllTimers());
+    expect(calls.some((row) => row.url.includes("/text-to-speech/"))).toBe(false);
+    expect(await message(owner.mutation(api.voiceNotes.makeAudio, { workspaceId, draftId }))).toMatch(/archived here/);
+    await bringBack();
 
     await owner.mutation(api.voiceNotes.makeAudio, { workspaceId, draftId });
     await t.finishAllScheduledFunctions(() => vi.runAllTimers());

@@ -11,6 +11,7 @@ import { ROLE_ORDER, grantableRoleValidator, isAdmin, roleOf } from "./lib/roles
 import { ensureAgents } from "./lib/agents";
 import { hashToken, randomToken } from "./lib/token";
 import { createWorkspaceFor } from "./lib/newWorkspace";
+import { lifecycleStop, stopWords } from "./lib/agentLifecycle";
 
 const INVITE_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_GRANTS = 25;
@@ -149,6 +150,9 @@ export const setAgentState = adminMutation({
       .unique();
     if (!agent || agent.retired === true) notFound();
     if (!isAgentLive(agent) && args.state !== "off") throw userError(`${agent.name} is not available yet.`);
+    // An archived agent is brought back by restoring it, never by its old switch.
+    const stopped = args.state === "off" ? null : await lifecycleStop(ctx, { workspaceId: ctx.workspaceId, agentSlug: agent.slug });
+    if (stopped) throw userError(stopWords(stopped));
     const link = await ctx.db
       .query("workspaceAgents")
       .withIndex("by_workspace_agent", (q) => q.eq("workspaceId", ctx.workspaceId).eq("agentId", agent._id))

@@ -13,6 +13,7 @@ import type { Id } from "./_generated/dataModel";
 import { linkLine, withLink } from "./briefCalendar";
 import { CALENDAR_LINK_SCOPE } from "./lib/integrations/providers";
 import schema from "./schema";
+import { archiveAgent } from "../src/lib/testing/archive-agent";
 
 const modules = import.meta.glob(["./**/*.ts", "!./**/*.test.ts"]);
 const DAY = 86_400_000;
@@ -117,6 +118,12 @@ describe("brief links on the calendar", () => {
     await s.t.action(internal.briefCalendar.addLink, { briefingId: s.briefingId });
     expect(calls).toEqual([]);
     await s.owner.mutation(api.briefCalendar.setLinks, { workspaceId: s.workspaceId, on: true });
+    // Archived since the brief was made: the calendar is not touched, and nobody is emailed about it.
+    const bringBack = await archiveAgent(s.t, s.workspaceId, "sales-conversion");
+    await s.t.action(internal.briefCalendar.addLink, { briefingId: s.briefingId });
+    expect(calls).toEqual([]);
+    expect(await s.t.query(internal.briefEmail.briefToAnnounce, { briefingId: s.briefingId })).toBeNull();
+    await bringBack();
     await s.t.action(internal.briefCalendar.addLink, { briefingId: s.briefingId });
     expect(calls.map((row) => row.method)).toEqual(["GET", "PATCH"]);
     expect(calls[1].url).toContain("/events/ev1?sendUpdates=none");

@@ -23,6 +23,8 @@ import { platformRoute } from "./lib/modelChoice";
 import { savedRecord } from "./lib/savedRecords";
 import { EMPTY_DESIGN, EXAMPLE_NOTE, designText, exampleFigures, type CreativeRecord, type Variation } from "./skills/creativeProduction/shapes";
 import { GPT_IMAGE_ASPECTS, GPT_IMAGE_MODEL, IMAGE_ADMIN_WORDS, IMAGE_MODELS, IMAGE_SETUP_WORDS, geminiImageCents, gptImageQuoteCents, gptImagesOpen, imageFamilyOf, imageMark, imageVia, type ImageFamily } from "./lib/imageModels";
+import { lifecycleStop, stopWords } from "./lib/agentLifecycle";
+import { GROWTH_ARCHITECT } from "./catalog";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -254,6 +256,8 @@ export const generate = workspaceMutation({
     const { asset, creative } = await adSet(ctx, ctx.workspaceId, args.assetId);
     // Checked before anything is held or started: with no key, no image is attempted and nothing is charged.
     if (!imageVia()) throw userError((await isPlatformAdmin(ctx)) ? IMAGE_SETUP_WORDS.admin : IMAGE_SETUP_WORDS.everyone);
+    const stopped = await lifecycleStop(ctx, { workspaceId: ctx.workspaceId, agentSlug: GROWTH_ARCHITECT });
+    if (stopped) throw userError(stopWords(stopped));
     if (asset.status === "needsReview") throw userError("This ad set did not pass its checks. Fix it before spending on images.");
     if (asset.status === "rejected" || asset.status === "archived") throw userError("This ad set was rejected or put away.");
     const placements = cleanPlacements(args.only ? [args.only.placement] : args.placements);
@@ -287,7 +291,7 @@ export const generate = workspaceMutation({
         let imageId;
         if (prior) {
           // The earlier picture stays visible until the new one arrives, then its file is deleted.
-          await ctx.db.patch(prior._id, { status: "generating", model, look, tone, style, holdCents: price.eachCents, failCode: undefined });
+          await ctx.db.patch(prior._id, { status: "generating", model, look, tone, style, holdCents: price.eachCents, askedAt: now, failCode: undefined });
           imageId = prior._id;
         } else {
           imageId = await ctx.db.insert("creativeImages", { workspaceId: ctx.workspaceId, assetId: asset._id, variationKey: variation.key, placement, look, tone, style, status: "generating", model, costCents: 0, holdCents: price.eachCents, createdBy: ctx.identity.subject, createdAt: now });
@@ -352,6 +356,7 @@ export const forMake = internalQuery({
   handler: async (ctx, args) => {
     const row = await ctx.db.get(args.imageId);
     if (!row || row.status !== "generating" || !isPlacement(row.placement)) return null;
+    if (await lifecycleStop(ctx, { workspaceId: row.workspaceId, agentSlug: GROWTH_ARCHITECT, asked: { at: row.askedAt ?? row._creationTime } })) return null;
     const asset = await ctx.db.get(row.assetId);
     if (!asset || asset.workspaceId !== row.workspaceId) return null;
     const saved = (await savedRecord(ctx.db, asset, "creative")) as CreativeRecord | null;

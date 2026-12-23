@@ -3,6 +3,9 @@
 Phase 04. The 14 roles, the versioned skills each may use, and the check that decides who may see, ask for or run one.
 **Twelve of the roles cannot run anywhere.** Being on this list permits nothing.
 
+**Since then:** Phase 05 added states, sharing and transfer, a third example skill and two test doubles
+(`agent-lifecycle.md`). The counts below are Phase 04's.
+
 ## 1. The decision
 
 **Roles are a typed view in code over the existing catalog and skill modules.** They are not new catalog agents.
@@ -149,7 +152,7 @@ that no contract can hold. Phase 14 must check again that the approval matches t
 ## 7. Check it yourself, without running an agent
 
 1. Set up and sign in as in `isolation.md`, section 5. **If you seeded before this phase**, reset both examples and seed
-   again: the fixtures are now version 2, and seeding over version 1 is refused.
+   again: the fixtures have a new version, and seeding over an older one is refused.
 2. Open Engineering OS. Under the example, **Roles** lists 14, two of them Active.
 3. Open Advisor: six skills, each "Not built yet". Open Researcher: three say "Proposed. Not allowed yet".
 4. Open Strategist: "The agent is off in this workspace". Open Inspector: the example is "Example, allowed here".
@@ -167,12 +170,11 @@ data, so it proves the layout and not the permissions. For those, run
 | Agents live | 2 | 2 |
 | Agent switches and `firstOnAt`, after seeding again | | Identical |
 | Grants after seeding twice, or three times at once | | 2 in each synthetic workspace |
-| Synthetic records (Meridian, Harborline) | 11, 8 | 13, 10 |
+| Synthetic records (Meridian, Harborline) | 11, 8 | 13, 10. Phase 05 makes them 18, 15 |
 
 ## 9. Gaps
 
-- No screen changes a grant. Tests do it directly. Scope controls are a later phase.
-- Nothing writes an approval of Engineering OS work yet, or runs a queued ticket: only the checks exist.
+- Nothing writes an approval of Engineering OS work yet: only the check exists.
 - `ensureAgents` still reads at most 50 agents and 100 skills (G12). The catalog has 7 and 13, and this phase adds none.
 - A run's version is stored but not shown on a screen.
 - Starter, Keeper and Operator may still overlap new roles. That needs the owner's decision before they are archived.

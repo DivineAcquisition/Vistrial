@@ -3,22 +3,23 @@
  * records on every call. It only reads: it starts no run, calls no model or provider, spends nothing and makes no
  * task. Anything it cannot establish is a no.
  */
-import { v, type Infer } from "convex/values";
-
 import { isAgentLive } from "../../catalog";
 import type { Id } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
+import { lifecycleRow, revisionsOf, skillKey, type LifecycleKind, type LifecycleStop } from "../agentLifecycle";
 import { dayKey } from "../caps";
 import { daySpend, loadCaps } from "../capRows";
 import { engineeringOsDecision, type Denial } from "./access";
 import { inputProblem, type SkillContract } from "./contracts";
-import { mayRun, queueTicket, ticketValidator, type DispatchDecision } from "./dispatch";
+import { digestOf } from "./digest";
+import { mayRun, queueTicket, type DispatchDecision } from "./dispatch";
+import { workTicketValidator, type WorkTicket } from "./tickets";
 import { REGISTRY, findBinding, findContract, findRole, type Binding, type Registry, type RoleDefinition } from "./registry";
 
 type Ctx = Pick<QueryCtx | MutationCtx, "db">;
 
 /** Why a binding cannot run here now, whatever it is given. */
-export type StandingReason = "planned" | "proposed_only" | "tools_not_granted" | "grant_missing" | "grant_disabled" | "agent_off" | "day_cap_reached" | "synthetic_workspace";
+export type StandingReason = "planned" | "proposed_only" | "tools_not_granted" | "grant_missing" | "grant_disabled" | "agent_off" | "day_cap_reached" | "synthetic_workspace" | Exclude<LifecycleStop["code"], "work_out_of_date">;
 
 export type Reason =
   | Denial
@@ -60,10 +61,43 @@ export type Eligibility = {
 
 export const MAX_PAYLOAD = 20_000;
 
+/**
+ * What the agent's or skill's own state says, for work in a synthetic workspace. All work here is a simulation, so
+ * "experimental" may run as well as "active". In the product only "active" runs (lib/agentLifecycle.ts).
+ */
+async function lifecycleReason(ctx: Ctx, workspaceId: Id<"workspaces">, roleId: string, contract: SkillContract): Promise<StandingReason | null> {
+  const subjects: [LifecycleKind, string][] = [["agent", roleId], ["skill", skillKey(contract.slug, contract.version)]];
+  for (const [kind, key] of subjects) {
+    const state = (await lifecycleRow(ctx, workspaceId, kind, key))?.state;
+    if (state === "archived") return `${kind}_archived`;
+    if (state === "deprecated") return `${kind}_deprecated`;
+    if (state === "available") return `${kind}_not_active`;
+  }
+  return null;
+}
+
+/**
+ * The binding for this exact version: one written in code, or one a finished, compared transfer stored here. A stored
+ * one carries no tools, so it can only ever serve a skill that needs none.
+ */
+export async function bindingFor(ctx: Ctx, workspaceId: Id<"workspaces">, registry: Registry, roleId: string, contract: SkillContract): Promise<Binding | null> {
+  const written = findBinding(registry, roleId, contract.slug, contract.version);
+  if (written.ok) return written.found;
+  const stored = await ctx.db
+    .query("engineeringOsGrants")
+    .withIndex("by_binding", (q) => q.eq("workspaceId", workspaceId).eq("roleId", roleId).eq("skillSlug", contract.slug).eq("version", contract.version))
+    .first();
+  const transfer = stored?.transferId ? await ctx.db.get(stored.transferId) : null;
+  const vouched = transfer && transfer.workspaceId === workspaceId && transfer.targetRoleId === roleId && transfer.skillSlug === contract.slug && transfer.version === contract.version && (transfer.status === "committed" || transfer.status === "reversed");
+  return vouched ? { roleId, skillSlug: contract.slug, version: contract.version, basis: "shared", tools: [] } : null;
+}
+
 /** The parts that do not depend on what is asked. Shown beside each skill on the page. */
 export async function standingOf(ctx: Ctx, workspaceId: Id<"workspaces">, role: RoleDefinition, binding: Binding, contract: SkillContract): Promise<StandingReason | null> {
   if (contract.handler.kind === "none") return "planned";
   if (binding.basis === "proposed") return "proposed_only";
+  const lifecycle = await lifecycleReason(ctx, workspaceId, role.id, contract);
+  if (lifecycle) return lifecycle;
   // A role runs a skill with the tools its own binding lists. It never borrows the owner's.
   if (contract.tools.some((tool) => !binding.tools.includes(tool))) return "tools_not_granted";
 
@@ -96,21 +130,6 @@ export async function standingOf(ctx: Ctx, workspaceId: Id<"workspaces">, role: 
   return contract.handler.kind === "run" ? "synthetic_workspace" : null;
 }
 
-/** The same value whatever order its fields came in. */
-function canonical(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
-  if (value && typeof value === "object") {
-    const entries = Object.entries(value).filter(([, inner]) => inner !== undefined);
-    return `{${entries.sort(([a], [b]) => (a < b ? -1 : 1)).map(([key, inner]) => `${JSON.stringify(key)}:${canonical(inner)}`).join(",")}}`;
-  }
-  return JSON.stringify(value);
-}
-
-async function digestOf(parts: unknown): Promise<string> {
-  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical(parts)));
-  return [...new Uint8Array(bytes)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
 /** An approval of Engineering OS work points here. `subjectId` is the digest, so another version or payload has none. */
 export const WORK_SUBJECT = "engineeringOsWork";
 
@@ -135,9 +154,9 @@ export async function eligibilityOf(ctx: Ctx, request: WorkRequest, registry: Re
   if (!role.ok) return no(true, false, role.reason);
   const contract = findContract(registry, request.skillSlug, request.version);
   if (!contract.ok) return no(true, false, contract.reason);
-  const binding = findBinding(registry, role.found.id, request.skillSlug, request.version);
-  if (!binding.ok) return no(true, false, binding.reason);
-  if (request.tool !== undefined && !(binding.found.tools as readonly string[]).includes(request.tool)) return no(true, false, "tool_not_allowed");
+  const binding = await bindingFor(ctx, workspaceId, registry, role.found.id, contract.found);
+  if (!binding) return no(true, false, "not_bound");
+  if (request.tool !== undefined && !(binding.tools as readonly string[]).includes(request.tool)) return no(true, false, "tool_not_allowed");
 
   const asks = await engineeringOsDecision(ctx, { workspaceId, userId, action: "request", fixtureId });
   if (!asks.ok) return no(true, false, asks.reason);
@@ -149,7 +168,7 @@ export async function eligibilityOf(ctx: Ctx, request: WorkRequest, registry: Re
 
   const digest = await digestOf({ workspaceId, clientId: fixture.clientId, roleId: role.found.id, skillSlug: contract.found.slug, version: contract.found.version, payload: request.payload });
   const wait = (reason: Reason): Eligibility => ({ canView: true, canRequest: true, canExecute: false, reason, digest });
-  const standing = await standingOf(ctx, workspaceId, role.found, binding.found, contract.found);
+  const standing = await standingOf(ctx, workspaceId, role.found, binding, contract.found);
   if (standing) return wait(standing);
   if (contract.found.approval === "beforeRun" && !(await approved(ctx, workspaceId, fixture.clientId, digest))) return wait("approval_missing");
   const runs = await engineeringOsDecision(ctx, { workspaceId, userId, action: "dispatch", fixtureId });
@@ -157,27 +176,33 @@ export async function eligibilityOf(ctx: Ctx, request: WorkRequest, registry: Re
   return { canView: true, canRequest: true, canExecute: true, reason: null, digest };
 }
 
-/** What queued work carries: Phase 03's ticket, the exact role, skill and version, and the digest. Never the permission itself. */
-export const workTicketValidator = v.object({ ...ticketValidator.fields, roleId: v.string(), skillSlug: v.string(), version: v.number(), digest: v.string() });
-export type WorkTicket = Infer<typeof workTicketValidator>;
+export { workTicketValidator, type WorkTicket };
+
+function workRevisions(ctx: Ctx, work: Pick<WorkRequest, "workspaceId" | "roleId" | "skillSlug" | "version">, registry: Registry) {
+  const role = findRole(registry, work.roleId);
+  return revisionsOf(ctx, work.workspaceId, role.ok ? role.found.id : work.roleId, { slug: work.skillSlug, version: work.version });
+}
 
 export async function queueWork(ctx: Ctx, request: WorkRequest, registry: Registry = REGISTRY): Promise<{ ok: true; ticket: WorkTicket } | { ok: false; reason: Reason }> {
   const answer = await eligibilityOf(ctx, request, registry);
   if (!answer.canExecute) return { ok: false, reason: answer.reason! };
   const queued = await queueTicket(ctx, { workspaceId: request.workspaceId, userId: request.userId, fixtureId: request.fixtureId });
   if (!queued.ok) return queued;
-  return { ok: true, ticket: { ...queued.ticket, roleId: request.roleId, skillSlug: request.skillSlug, version: request.version, digest: answer.digest! } };
+  return { ok: true, ticket: { ...queued.ticket, roleId: request.roleId, skillSlug: request.skillSlug, version: request.version, digest: answer.digest!, lifecycle: await workRevisions(ctx, request, registry) } };
 }
 
 /**
  * Asked again before the work and before every retry, in the same transaction as its effect. The version is the
  * ticket's: work queued on version 1 is never moved to version 2, and stops if version 1 is gone.
  */
-export async function mayRunWork(ctx: Ctx, ticket: WorkTicket, payload: unknown, registry: Registry = REGISTRY): Promise<DispatchDecision | { run: false; reason: Reason | "work_changed" }> {
-  const { roleId, skillSlug, version, digest, ...base } = ticket;
+export async function mayRunWork(ctx: Ctx, ticket: WorkTicket, payload: unknown, registry: Registry = REGISTRY): Promise<DispatchDecision | { run: false; reason: Reason | "work_changed" | "work_out_of_date" }> {
+  const { roleId, skillSlug, version, digest, lifecycle, ...base } = ticket;
   const allowed = await mayRun(ctx, base);
   if (!allowed.run) return allowed;
   const answer = await eligibilityOf(ctx, { workspaceId: base.workspaceId, userId: base.userId, fixtureId: base.fixtureId, roleId, skillSlug, version, payload }, registry);
   if (answer.digest !== undefined && answer.digest !== digest) return { run: false, reason: "work_changed" };
-  return answer.canExecute ? { run: true } : { run: false, reason: answer.reason! };
+  if (!answer.canExecute) return { run: false, reason: answer.reason! };
+  // Active again is not enough: a restore never brings back work asked for before it.
+  const now = await workRevisions(ctx, { workspaceId: base.workspaceId, roleId, skillSlug, version }, registry);
+  return now.agent === lifecycle.agent && now.skill === lifecycle.skill ? { run: true } : { run: false, reason: "work_out_of_date" };
 }

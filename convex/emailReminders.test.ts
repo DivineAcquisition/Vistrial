@@ -12,6 +12,7 @@ import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { checkInDueEmail, reportReadyEmail } from "./lib/reminderEmail";
 import schema from "./schema";
+import { archiveAgent } from "../src/lib/testing/archive-agent";
 
 const modules = import.meta.glob(["./**/*.ts", "!./**/*.test.ts"]);
 const makeTester = () => convexTest(schema, modules);
@@ -309,6 +310,13 @@ describe("email reminders", () => {
       const draft = await report(t, a, { title: "Market report: Retainer pricing", status: "draft" });
       const review = await report(t, a, { title: "Growth diagnosis: Q4 pipeline", status: "needsReview", kind: "growthDiagnosis" });
       const sent = stubResend();
+
+      // Archived before the email went: it does not go.
+      const run = await t.run(async (ctx) => ctx.db.get((await ctx.db.get(draft.assetId))!.createdByRun!));
+      const bringBack = await archiveAgent(t, run!.workspaceId, run!.agentSlug);
+      await t.action(internal.emailReminders.sendReportReady, { assetId: draft.assetId });
+      expect(sent).toHaveLength(0);
+      await bringBack();
 
       await t.action(internal.emailReminders.sendReportReady, { assetId: draft.assetId });
       expect(recipientsOf(sent)).toEqual(["user_admin@example.com", "user_owner@example.com"]);

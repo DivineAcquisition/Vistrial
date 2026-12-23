@@ -85,8 +85,8 @@ npx convex run engineeringOsFixtures:reset   '{"target":"<target>","fixture":"me
 
 - `reader` is optional. Both people must already belong to an ordinary organization on that deployment.
 - **Seeding twice** changes nothing and answers `unchanged`.
-- **Reset only previews.** It lists each record and gives a confirmation such as `remove 13 meridian records`. Run it
-  again with `"confirm":"remove 13 meridian records"` to remove exactly those. A second time removes 0.
+- **Reset only previews.** It lists each record and gives a confirmation such as `remove 18 meridian records`. Run it
+  again with `"confirm":"remove 18 meridian records"` to remove exactly those. A second time removes 0.
 - **Reset refuses** when a record moved, is missing or was added by someone, or when the marker does not match. It
   never goes by name.
 - **Kept on purpose:** the audit log, staff grants, and when people last visited. The preview lists them.

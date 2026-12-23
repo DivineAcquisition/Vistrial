@@ -1,9 +1,12 @@
 import type { FunctionReturnType } from "convex/server";
 
+import Link from "next/link";
+
 import { ChevronDown } from "@/components/icons";
 import { Panel } from "@/components/ui/panel";
 import { StatusBadge } from "@/components/ui/status-badge";
 import type { api } from "../../../convex/_generated/api";
+import { LIBRARY_PATH } from "./entry";
 
 export type RoleList = FunctionReturnType<typeof api.engineeringOs.registry>;
 type Role = RoleList["roles"][number];
@@ -28,6 +31,12 @@ const REASON: Record<NonNullable<Skill["reason"]>, string> = {
   grant_missing: "Not allowed in this workspace",
   grant_disabled: "Switched off in this workspace",
   agent_off: "The agent is off in this workspace",
+  agent_archived: "The agent is archived here",
+  agent_deprecated: "The agent is retired here",
+  agent_not_active: "The agent is not active here",
+  skill_archived: "This version is archived here",
+  skill_deprecated: "This version is retired here",
+  skill_not_active: "This version is not active here",
   day_cap_reached: "Today's limit is reached",
   synthetic_workspace: "Agents never run in a test workspace",
 };
@@ -75,7 +84,12 @@ export function RolesPanel({ roles }: { roles: Role[] }) {
   return (
     <Panel as="section" className="grid gap-5 p-5 sm:p-6">
       <header className="grid gap-1">
-        <h2 className="text-lg font-semibold text-strong">Roles</h2>
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+          <h2 className="text-lg font-semibold text-strong">Roles</h2>
+          <Link href={LIBRARY_PATH} className="rounded text-sm font-medium text-foreground underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring">
+            Open Agents & Skills
+          </Link>
+        </div>
         <p className="text-sm text-muted-foreground">
           {active} of {roles.length} are agents that run today, in your own organizations. The rest are planned and cannot run anywhere.
         </p>

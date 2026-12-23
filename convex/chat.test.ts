@@ -12,6 +12,7 @@ import type { Id } from "./_generated/dataModel";
 import { runCaps } from "./lib/capRows";
 import type { ScriptedModel } from "./lib/toolRouter";
 import schema from "./schema";
+import { archiveAgent } from "../src/lib/testing/archive-agent";
 
 const modules = import.meta.glob(["./**/*.ts", "!./**/*.test.ts"]);
 const makeTester = () => convexTest(schema, modules);
@@ -140,9 +141,22 @@ describe("chat build", () => {
         research: { why: "To compare prices across all six competitors I'd check their pricing pages.", searches: ["Housekeep end of tenancy price", "Tenanclean price"] },
       }),
     }));
-    await owner.mutation(api.followups.ask, { workspaceId, projectId, text: "Who is cheapest?" });
+    // Archived between the question and its answer: no model is called, and asking again is refused.
+    await owner.mutation(api.followups.ask, { workspaceId, projectId, text: "Still there?" });
+    const bringBack = await archiveAgent(t, workspaceId, "growth-architect");
     await settle(t);
     let chat = await owner.query(api.followups.list, { workspaceId, projectId });
+    expect(chat.messages.map((row) => [row.kind, row.status])).toEqual([["question", "done"], ["answer", "failed"]]);
+    expect(chat.messages[1].text).toMatch(/archived here/);
+    await expect(owner.mutation(api.followups.ask, { workspaceId, projectId, text: "Now?" })).rejects.toThrow(/archived here/);
+    await bringBack();
+    await t.run(async (ctx) => {
+      for (const row of await ctx.db.query("sessionChats").collect()) await ctx.db.delete(row._id);
+    });
+
+    await owner.mutation(api.followups.ask, { workspaceId, projectId, text: "Who is cheapest?" });
+    await settle(t);
+    chat = await owner.query(api.followups.list, { workspaceId, projectId });
     expect(chat.messages.map((row) => [row.role, row.kind, row.status])).toEqual([
       ["you", "question", "done"],
       ["agent", "answer", "done"],

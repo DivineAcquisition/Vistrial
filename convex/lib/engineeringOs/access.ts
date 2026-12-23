@@ -14,8 +14,13 @@ import { FIXTURE_VERSION } from "./fixtures";
 
 type Ctx = Pick<QueryCtx | MutationCtx, "db">;
 
-/** read: any grant. review: change the example. request: ask for a skill. dispatch: have one run. All but read need an operator. */
-export type EngineeringOsAction = "read" | "review" | "request" | "dispatch";
+/**
+ * Each is asked for by name, so they can be given out separately later. Today the Vistrial team has two roles: one
+ * reads, the other does everything. archive: archive, retire or switch off. activate: make active or experimental.
+ */
+const EVERYTHING = ["read", "review", "request", "dispatch", "archive", "restore", "activate", "share", "transfer"] as const;
+export type EngineeringOsAction = (typeof EVERYTHING)[number];
+const MAY: Record<Doc<"staff">["role"], readonly EngineeringOsAction[]> = { platform_admin: EVERYTHING, service_team: ["read"] };
 
 export type Denial =
   | EnvironmentDenial
@@ -78,7 +83,7 @@ export async function engineeringOsDecision(
   const grant = grants.find((row) => row.revokedAt === undefined && row.startsAt <= now && row.expiresAt > now);
   if (!grant) return deny("no_open_grant");
   const operator = staff.role === "platform_admin";
-  if (input.action !== "read" && !operator) return deny("not_an_operator");
+  if (!MAY[staff.role].includes(input.action)) return deny("not_an_operator");
 
   if (input.fixtureId) {
     const fixture = await ctx.db.get(input.fixtureId);

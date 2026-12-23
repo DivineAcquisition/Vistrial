@@ -253,3 +253,72 @@ backend; nothing was deployed.
 10). The same is true of the optional fields added in "Fixes after Phase 03".
 
 **Since decided:** Marketer and Creator are one role, called Marketer, on the existing id (`registry.md`, section 2).
+
+## Phase 05: Agents & Skills library, archive, restore and skill transfer
+
+**Status: ready in isolation, partial in reach.** Everything asked for works in the synthetic workspace. The guard also
+covers the product's own paths, but no control for real organizations is opened, on purpose. No real agent was archived,
+activated or reassigned. Full record: `agent-lifecycle.md`.
+
+**Decided by the owner first:** Marketer and Creator are one role, called Marketer, on the existing id. Prompt 05 says
+Creator; read Marketer.
+
+**Added**
+
+- `convex/lib/agentLifecycle.ts`: the guard, read by every path that does an agent's work
+- `convex/lib/engineeringOs/`: `lifecycle.ts`, `transfers.ts`, `operations.ts`, `channelPlan.ts`, `testDoubles.ts`,
+  `tickets.ts`, `digest.ts`
+- `convex/engineeringOsLibrary.ts` (6 queries, 9 requests) and `convex/engineeringOsWork.ts` (internal, pretend filing)
+- Tables `agentLifecycles`, `engineeringOsOwners`, `engineeringOsWork`, `engineeringOsTriggers`,
+  `engineeringOsTransfers`, `engineeringOsEvents`; optional fields `agentRuns.lifecycle`, `creativeImages.askedAt`,
+  `engineeringOsGrants.transferId`
+- `/app/engineering-os/library`, `src/components/engineering-os/library/`, and a story at `/dev/engineering-os/library`
+- `agentLifecycle.test.ts`, `engineeringOsLibrary.test.ts`, `library.test.tsx`, and an archive check in ten existing suites
+
+**Changed in the ordinary product.** One extra read where agent work starts, continues or takes effect. With no row, which
+is every organization today, nothing behaves differently: every earlier test passes unchanged in what it expects.
+
+**What the checks found and fixed**
+
+- **An archive could be held up by the work it was stopping.** All tests passed; only real simultaneous requests showed
+  it. All 96 jobs in eight bursts finished before the archive landed. The archive no longer reads the queue: the
+  same bursts now have every job refused, blocked or kept as history, and none filed.
+- Before that, any job finishing made the preview out of date, so a busy agent could not be archived at all.
+- Extra evidence was labelled "Missing", and fields were shown in alphabetical order.
+
+**Commands and results**
+
+| Command | Result |
+|---|---|
+| `npx vitest run` (in two halves) | 167 files, 1,444 tests, all pass. Before: 164 and 1,358 |
+| `npm run lint` | 0 errors, 11 warnings, as before |
+| `npm run typecheck` | Pass |
+| `npm run build` | Pass |
+| `npm run assert:no-secrets` | Pass, 268 files |
+
+**What was asked to be proved**
+
+| | Result |
+|---|---|
+| All 20 changes of state, repeats, old confirmations, denied people, a second workspace | Pass |
+| Archive against queue, claim, retry, delegation, schedule, filing; late answer; interrupted tidying | Pass, in both orders |
+| Restore, review, active again: old jobs stay stopped, new ones run, others unaffected | Pass |
+| Share, transfer, failed comparison, failure halfway, two at once, give back, refused give back | Pass |
+| Eight clicks counted as eight conversations | Refused, though the shape is right |
+| Owner archived, the other agent still works | Pass |
+| Strategist planning, Dealmaker approvals, Advisor reserved, 14 roles, switched off | Pass, with the Phase 01 to 04 tests |
+| No outside calls | Every new test fails on any network call |
+
+**Checked by hand**, on a Convex backend running only on this machine and a real browser: the whole walkthrough, at 1440
+and 390, light and dark, by keyboard, with no page errors or sideways scrolling. The focus returns to the row, or to the
+heading when the row has gone. Generated types came from that backend. Nothing was deployed.
+
+**Blocked or pending**
+
+- Clerk sign-in on the shared development deployment still needs a person (`isolation.md`, section 5).
+- The session's opening conversation (`intake.load`) is guarded, but that one check has no test of its own.
+
+**Rollback:** `agent-lifecycle.md`, section 6. Once any agent is archived, keep the guard.
+
+**Next: Phase 06**, only when asked. It is ready to start. Copying anything from Selestial still needs the owner's written
+OK on its licence (`reuse.md`).

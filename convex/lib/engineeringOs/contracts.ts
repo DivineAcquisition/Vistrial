@@ -52,6 +52,14 @@ export type SkillContract = {
   handler: Handler;
   /** Synthetic examples, checked by a test. */
   examples: { input: unknown; output: unknown; refused: readonly Refusal[] };
+  /** How another agent's work on this skill is judged against the owner's. Without it the skill cannot be shared or transferred. */
+  comparison?: {
+    fixture: { key: string; revision: number; input: (clientId: string) => unknown };
+    /** Fields where different words are harmless. `*` stands for any place in a list. Any other difference matters. */
+    wording: readonly string[];
+    /** What is wrong with a result that has the right shape. */
+    policy: (input: never, output: never) => string[];
+  };
   /** A harmless contract that only shows the registry working. It never makes a role active. */
   exampleOnly?: boolean;
 };

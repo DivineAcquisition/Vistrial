@@ -5,11 +5,13 @@ import { assetStatus } from "./lib/assetStatus";
 import { briefView } from "./lib/dealmaker/briefView";
 import { proposalView } from "./lib/dealmaker/proposalView";
 import { reviewView } from "./lib/dealmaker/reviewView";
+import { workTicketValidator } from "./lib/engineeringOs/tickets";
 import { engagementValidator, fixtureKeyValidator } from "./lib/engineeringOs/fixtures";
 import { factSourceType, factStatus, feedbackKind } from "./lib/factShapes";
 import { approvalKind, approvalStatus, briefingKind, expectedReturn, proposedBy, taskEvidence, taskStatus, taskTry, taskWork } from "./lib/taskShapes";
 import { folder as playbookFolder, itemSource, itemStatus, kind as playbookKind, lessonSource, lessonStatus, objectionTag, stage as playbookStage } from "./lib/playbook";
 import { availability, basis, classification, embed, platform, projectStatus, sourceKind, sourceState } from "./lib/researchShapes";
+import { lifecycleKind, lifecycleState, revisionsValidator } from "./lib/agentLifecycle";
 
 /** What a credit charge paid for: the `source` of a ledger row. */
 const ledgerSource = v.union(v.literal("run"), v.literal("followup"), v.literal("intake"), v.literal("file"), v.literal("creative"), v.literal("page"));
@@ -160,6 +162,26 @@ export default defineSchema({
     .index("by_fixture", ["fixture"]),
 
   /**
+   * Where an agent, or one version of a skill, stands in one organization. No row means nobody has changed it, and the
+   * product works as before. `revision` only goes up, and work started under an older one never runs
+   * (lib/agentLifecycle.ts). It says nothing about any other organization or the shared catalog.
+   */
+  agentLifecycles: defineTable({
+    workspaceId: v.id("workspaces"),
+    kind: lifecycleKind,
+    /** An agent's slug or role id, or "skill-slug@version". */
+    key: v.string(),
+    state: lifecycleState,
+    revision: v.number(),
+    /** Set by a restore. Someone reviews it before it can be made active. */
+    reviewPending: v.boolean(),
+    /** For a deprecated one: what to use instead. */
+    guidance: v.optional(v.string()),
+    changedBy: v.string(),
+    changedAt: v.number(),
+  }).index("by_subject", ["workspaceId", "kind", "key"]),
+
+  /**
    * Whether one role may use one version of one skill in one synthetic workspace. The code says which bindings can
    * exist at all (convex/lib/engineeringOs/registry.ts); a row for any other means nothing. It holds no tools and no
    * permissions, so storing a row can never widen what the code allows.
@@ -170,9 +192,141 @@ export default defineSchema({
     skillSlug: v.string(),
     version: v.number(),
     state: v.union(v.literal("enabled"), v.literal("disabled")),
+    /** The finished transfer that allowed it, for a binding that is not written in code. */
+    transferId: v.optional(v.id("engineeringOsTransfers")),
     changedBy: v.string(),
     changedAt: v.number(),
   }).index("by_binding", ["workspaceId", "roleId", "skillSlug", "version"]),
+
+  /** Who owns one version of a skill in one synthetic workspace, once a transfer has changed it. The shared catalog is never changed. */
+  engineeringOsOwners: defineTable({
+    workspaceId: v.id("workspaces"),
+    skillSlug: v.string(),
+    version: v.number(),
+    ownerRoleId: v.string(),
+    previousRoleId: v.string(),
+    revision: v.number(),
+    transferId: v.id("engineeringOsTransfers"),
+    changedAt: v.number(),
+  }).index("by_skill", ["workspaceId", "skillSlug", "version"]),
+
+  /** Work in a synthetic workspace. Pure code and a pretend filing cabinet: never a model, a provider or the network. */
+  engineeringOsWork: defineTable({
+    workspaceId: v.id("workspaces"),
+    clientId: v.id("clients"),
+    fixtureId: v.id("engineeringOsFixtures"),
+    roleId: v.string(),
+    skillSlug: v.string(),
+    /** Missing on a record from before versions were kept. */
+    version: v.optional(v.number()),
+    origin: v.union(v.literal("person"), v.literal("schedule"), v.literal("delegated"), v.literal("seeded")),
+    parentId: v.optional(v.id("engineeringOsWork")),
+    triggerId: v.optional(v.id("engineeringOsTriggers")),
+    payload: v.string(),
+    /** Missing on seeded history, which therefore can never run. */
+    ticket: v.optional(workTicketValidator),
+    status: v.union(v.literal("queued"), v.literal("running"), v.literal("done"), v.literal("blocked"), v.literal("failed")),
+    /** Why it was blocked or failed. */
+    reason: v.optional(v.string()),
+    attempt: v.number(),
+    output: v.optional(v.string()),
+    /** Finished after its agent was stopped: kept as history, and nothing followed from it. */
+    keptAsHistory: v.optional(v.boolean()),
+    /** What happens to the result. unknown: handed over with no answer yet, for a person to look into. Never sent twice. */
+    filing: v.object({ state: v.union(v.literal("none"), v.literal("unsent"), v.literal("submitted"), v.literal("confirmed"), v.literal("unknown"), v.literal("cancelled")), receipt: v.optional(v.string()), at: v.optional(v.number()) }),
+    requestedBy: v.string(),
+    createdAt: v.number(),
+    finishedAt: v.optional(v.number()),
+  })
+    .index("by_workspace", ["workspaceId", "createdAt"])
+    .index("by_role", ["workspaceId", "roleId", "createdAt"])
+    .index("by_role_status", ["workspaceId", "roleId", "status"])
+    .index("by_skill", ["workspaceId", "skillSlug", "createdAt"])
+    .index("by_skill_status", ["workspaceId", "skillSlug", "version", "status"]),
+
+  /** A schedule in a synthetic workspace. No clock runs it: `engineeringOsWork.runDue` is called by hand. */
+  engineeringOsTriggers: defineTable({
+    workspaceId: v.id("workspaces"),
+    clientId: v.id("clients"),
+    fixtureId: v.id("engineeringOsFixtures"),
+    roleId: v.string(),
+    skillSlug: v.string(),
+    version: v.number(),
+    name: v.string(),
+    state: v.union(v.literal("active"), v.literal("paused")),
+    pausedReason: v.optional(v.string()),
+    everyDays: v.number(),
+    nextAt: v.number(),
+    /** Whose permission it runs under. Checked again each time. */
+    enabledBy: v.string(),
+    /** The revisions it was switched on under. */
+    lifecycle: revisionsValidator,
+    changedAt: v.number(),
+  })
+    .index("by_workspace", ["workspaceId"])
+    .index("by_role", ["workspaceId", "roleId"])
+    .index("by_skill", ["workspaceId", "skillSlug", "version"]),
+
+  /** One attempt to let another agent use, or own, one version of a skill. Kept whatever happens to it. */
+  engineeringOsTransfers: defineTable({
+    workspaceId: v.id("workspaces"),
+    clientId: v.id("clients"),
+    fixtureId: v.id("engineeringOsFixtures"),
+    skillSlug: v.string(),
+    version: v.number(),
+    sourceRoleId: v.string(),
+    targetRoleId: v.string(),
+    intent: v.union(v.literal("share"), v.literal("transfer")),
+    /** candidate and passed allow nothing. Only committed does. */
+    status: v.union(v.literal("candidate"), v.literal("passed"), v.literal("failed"), v.literal("committed"), v.literal("cancelled"), v.literal("reversed")),
+    reason: v.string(),
+    /** What each side looked like when it was compared. Any change since makes the comparison out of date. */
+    pins: v.object({ source: v.number(), target: v.number(), skill: v.number(), owner: v.number() }),
+    evidence: v.optional(
+      v.object({
+        fixture: v.string(),
+        fixtureRevision: v.number(),
+        input: v.string(),
+        source: v.string(),
+        candidate: v.string(),
+        differences: v.array(v.object({ field: v.string(), kind: v.union(v.literal("wording"), v.literal("business"), v.literal("missing")), source: v.string(), candidate: v.string() })),
+        problems: v.array(v.string()),
+        digest: v.string(),
+        comparedBy: v.string(),
+        comparedAt: v.number(),
+      }),
+    ),
+    decision: v.optional(v.object({ by: v.string(), at: v.number(), note: v.string() })),
+    failure: v.optional(v.string()),
+    /** The owner's revision this commit made. A reversal is allowed only while it is still the latest. */
+    ownerRevision: v.optional(v.number()),
+    createdBy: v.string(),
+    createdAt: v.number(),
+    changedAt: v.number(),
+  })
+    .index("by_workspace", ["workspaceId", "createdAt"])
+    .index("by_skill", ["workspaceId", "skillSlug", "version", "createdAt"]),
+
+  /** What people did to agents, skills and transfers in a synthetic workspace, in order. Never edited. */
+  engineeringOsEvents: defineTable({
+    workspaceId: v.id("workspaces"),
+    at: v.number(),
+    actor: v.string(),
+    action: v.string(),
+    /** Agents and skills it is about: role ids and "slug@version". */
+    roleId: v.optional(v.string()),
+    skillKey: v.optional(v.string()),
+    otherRoleId: v.optional(v.string()),
+    transferId: v.optional(v.id("engineeringOsTransfers")),
+    summary: v.string(),
+    reason: v.string(),
+    /** One operation from one person happens once. The same id with other contents is refused. */
+    operationId: v.string(),
+    requestDigest: v.string(),
+    receipt: v.string(),
+  })
+    .index("by_workspace", ["workspaceId", "at"])
+    .index("by_operation", ["workspaceId", "actor", "operationId"]),
 
   /** A Member or Viewer may see this client. Owners and Admins see every client and need no row. */
   clientAssignments: defineTable({
@@ -939,6 +1093,8 @@ export default defineSchema({
     inputRef: v.string(),
     /** The skill's version when the run started (skills/types.ts). Missing on runs from before versions: theirs is not known. */
     skillVersion: v.optional(v.number()),
+    /** Which state of the agent and skill it was started under (lib/agentLifecycle.ts). Missing reads as "before any change". */
+    lifecycle: v.optional(revisionsValidator),
     /**
      * What a person said about the client this run is for, by question key. Kept on the run: it is about the
      * client, so it never becomes a fact about the organization. Only on runs with a `clientId`.
@@ -1570,6 +1726,8 @@ export default defineSchema({
     costCents: v.number(),
     /** The price held from the balance while it is being made, so two batches cannot spend the same credit. */
     holdCents: v.number(),
+    /** When it was last asked for. Missing on images from before this was kept: the time they were first made. */
+    askedAt: v.optional(v.number()),
     createdBy: v.string(),
     createdAt: v.number(),
   })

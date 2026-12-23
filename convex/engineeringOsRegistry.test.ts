@@ -11,6 +11,7 @@ import { api, internal } from "./_generated/api";
 import type { Id, TableNames } from "./_generated/dataModel";
 import { CATALOG } from "./catalog";
 import { ADVISOR_CONTRACTS } from "./lib/engineeringOs/advisorContracts";
+import { CHANNEL_SKILL } from "./lib/engineeringOs/channelPlan";
 import { EFFECTS, EXAMPLE_SKILL, STARTERS, inputProblem, outputProblem, type SkillContract } from "./lib/engineeringOs/contracts";
 import { WORK_SUBJECT, eligibilityOf, mayRunWork, queueWork, type WorkRequest } from "./lib/engineeringOs/eligibility";
 import { PLANNED_CONTRACTS } from "./lib/engineeringOs/plannedContracts";
@@ -195,7 +196,7 @@ describe("what the page is given", () => {
     expect(new Set(roles.map((role) => role.name)).size).toBe(14);
     const skills = roles.flatMap((role) => role.skills.map((skill) => ({ role: role.name, ...skill })));
     expect(skills).toHaveLength(REGISTRY.bindings.length);
-    expect(skills.filter((row) => row.available).map((row) => [row.role, row.slug])).toEqual([["Director", EXAMPLE_SKILL], ["Inspector", EXAMPLE_SKILL]]);
+    expect(skills.filter((row) => row.available).map((row) => [row.role, row.slug])).toEqual([["Director", EXAMPLE_SKILL], ["Strategist", CHANNEL_SKILL], ["Inspector", EXAMPLE_SKILL]]);
     expect(skills.filter((row) => !row.available && row.reason === null)).toEqual([]);
     expect(skills.filter((row) => row.role === "Advisor").map((row) => [row.reason, row.version])).toEqual(Array(6).fill(["planned", 1]));
     // No prompt, tool or grant leaves the server.
@@ -230,7 +231,7 @@ describe("what the page is given", () => {
 });
 
 describe("whether one piece of work may run", () => {
-  it("says yes only to the harmless example, and starts, changes and spends nothing by saying it", async () => {
+  it("says yes only to the harmless examples, and starts, changes and spends nothing by saying it", async () => {
     const w = await world();
     const before = await everything(w.t);
     const answer = await w.dana.query(api.engineeringOs.eligibility, { workspaceId: w.meridian, roleId: "inspector", skillSlug: EXAMPLE_SKILL, version: 1, fixtureId: w.example._id, payload: { clientId: w.example.clientId, statuses: ["received"] } });
@@ -244,7 +245,7 @@ describe("whether one piece of work may run", () => {
       expect(said.canRequest, `${binding.roleId} ${binding.skillSlug} ${said.problem ?? ""}`).toBe(true);
       if (said.canExecute) able.push(`${binding.roleId}:${binding.skillSlug}`);
     }
-    expect(able.sort()).toEqual([`director:${EXAMPLE_SKILL}`, `inspector:${EXAMPLE_SKILL}`]);
+    expect(able.sort()).toEqual([`director:${EXAMPLE_SKILL}`, `growth-architect:${CHANNEL_SKILL}`, `inspector:${EXAMPLE_SKILL}`]);
     expect(await everything(w.t)).toEqual(before);
   });
 
@@ -510,14 +511,14 @@ describe("the ordinary product beside the registry", () => {
     expect(rail.agents.map((agent) => agent.name)).toEqual(CATALOG.map((agent) => agent.name));
   });
 
-  it("seeds two grants a workspace however often, and however many at once", async () => {
+  it("seeds three grants a workspace however often, and however many at once", async () => {
     const t = makeTester();
     for (const name of ["dana", "rio"]) await t.withIdentity(person(name)).mutation(api.workspace.create, { name });
     const seed = () => t.mutation(internal.engineeringOsFixtures.seed, { target: LOCAL, operator: "dana", reader: "rio" });
     const states = (await Promise.all([seed(), seed(), seed()])).map((row) => row.state);
     expect(states.sort()).toEqual(["seeded", "unchanged", "unchanged"]);
     const grants = await t.run((ctx) => ctx.db.query("engineeringOsGrants").collect());
-    expect(grants.map((row) => `${row.roleId}:${row.skillSlug}@${row.version}:${row.state}`).sort()).toEqual([...Array(2).fill(`director:${EXAMPLE_SKILL}@1:enabled`), ...Array(2).fill(`inspector:${EXAMPLE_SKILL}@1:enabled`)]);
+    expect(grants.map((row) => `${row.roleId}:${row.skillSlug}@${row.version}:${row.state}`).sort()).toEqual([...Array(2).fill(`director:${EXAMPLE_SKILL}@1:enabled`), ...Array(2).fill(`growth-architect:${CHANNEL_SKILL}@1:enabled`), ...Array(2).fill(`inspector:${EXAMPLE_SKILL}@1:enabled`)]);
   });
 
   it("pins a new run to its skill's version, and stops it if that version is gone", async () => {

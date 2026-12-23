@@ -18,6 +18,8 @@ import { crmFor } from "./lib/crm/read";
 import { preCallBriefEmail } from "./lib/reminderEmail";
 import { settingsOf } from "./playbookInterview";
 import { when } from "./skills/dealBriefing/compute";
+import { lifecycleStop } from "./lib/agentLifecycle";
+import { SALES_CONVERSION } from "./catalog";
 
 export const BRIEF_ACTION = "email.pre_call_brief";
 
@@ -27,6 +29,7 @@ export const briefToAnnounce = internalQuery({
   handler: async (ctx, args) => {
     const row = await ctx.db.get(args.briefingId);
     if (!row || row.status !== "ready") return null;
+    if (await lifecycleStop(ctx, { workspaceId: row.workspaceId, agentSlug: SALES_CONVERSION, asked: { at: row.createdAt } })) return null;
     const workspace = await ctx.db.get(row.workspaceId);
     if (!workspace || workspace.status !== "active") return null;
     const controls = await ctx.db

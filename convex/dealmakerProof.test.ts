@@ -12,6 +12,7 @@ import { api, internal } from "./_generated/api";
 import type { CrmActivity, CrmContact, CrmDeal } from "./lib/crm/types";
 import { MINUTES_EACH, NOT_ENOUGH_DATA, beforeAndAfter, closeRate, dealsInvolved, scorecard, speedToLead, timeSaved, weekStart } from "./lib/dealmaker/proof";
 import schema from "./schema";
+import { archiveAgent } from "../src/lib/testing/archive-agent";
 
 const modules = import.meta.glob(["./**/*.ts", "!./**/*.test.ts"]);
 const person = (subject: string) => ({ subject, issuer: "https://clerk.test", tokenIdentifier: `x|${subject}`, name: subject, email: `${subject}@example.com` });
@@ -119,6 +120,12 @@ describe("the proof and the scorecard", () => {
 
     // Monday 16 November: last week's scorecard is posted once.
     vi.setSystemTime(Date.UTC(2026, 10, 16, 9));
+    // Archived after the week's job was scheduled and before it ran: nothing is posted.
+    await t.mutation(internal.dealmakerProof.weekly, {});
+    const bringBack = await archiveAgent(t, workspaceId, "sales-conversion");
+    await t.finishAllScheduledFunctions(() => vi.runAllTimers());
+    expect((await t.run((ctx) => ctx.db.query("briefingItems").collect())).filter((row) => row.kind === "weeklyReport")).toHaveLength(0);
+    await bringBack();
     await t.mutation(internal.dealmakerProof.weekly, {});
     await t.finishAllScheduledFunctions(() => vi.runAllTimers());
     await t.mutation(internal.dealmakerProof.weekly, {});

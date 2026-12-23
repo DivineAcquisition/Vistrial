@@ -4,22 +4,14 @@
  * never permission: the second check reads the person, workspace, grant and switch again, so a grant that was
  * revoked, or replaced by a new one, does not let old work through.
  */
-import { v, type Infer } from "convex/values";
-
 import type { Id } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
 import { engineeringOsDecision, type Denial } from "./access";
+import { ticketValidator, type DispatchTicket } from "./tickets";
 
 type Ctx = Pick<QueryCtx | MutationCtx, "db">;
 
-export const ticketValidator = v.object({
-  workspaceId: v.id("workspaces"),
-  userId: v.string(),
-  fixtureId: v.id("engineeringOsFixtures"),
-  grantId: v.id("staffAccessGrants"),
-  queuedAt: v.number(),
-});
-export type DispatchTicket = Infer<typeof ticketValidator>;
+export { ticketValidator, type DispatchTicket };
 
 export type DispatchDecision = { run: true } | { run: false; reason: Denial | "grant_replaced" };
 

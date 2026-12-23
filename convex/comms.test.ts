@@ -12,6 +12,7 @@ import { NOT_ALLOWED } from "./lib/errors";
 import { STOP_WORDS, hasPrice } from "./lib/dealmaker/autonomy";
 import { COMMS_TEXT, fileAgentDraft } from "./comms";
 import schema from "./schema";
+import { archiveAgent } from "../src/lib/testing/archive-agent";
 
 const modules = import.meta.glob(["./**/*.ts", "!./**/*.test.ts"]);
 const person = (subject: string) => ({ subject, issuer: "https://clerk.test", tokenIdentifier: `x|${subject}`, name: subject, email: `${subject}@example.com` });
@@ -103,6 +104,12 @@ describe("Comms", () => {
     await owner.mutation(api.comms.submitDraft, { workspaceId, draftId });
     const action = (await t.run((ctx) => ctx.db.query("crmActions").first()))!;
     await t.run((ctx) => ctx.db.patch(action._id, { state: "approved" }));
+    // The same for an agent's own message, approved, whose agent was then archived. A person's is not affected.
+    const agents = await t.run((ctx) => ctx.db.insert("crmActions", { ...Object.fromEntries(Object.entries(action).filter(([key]) => !key.startsWith("_"))) as Omit<typeof action, "_id" | "_creationTime">, state: "approved", proposedBy: "agent", agentSlug: "sales-conversion" }));
+    const bringBack = await archiveAgent(t, workspaceId, "sales-conversion");
+    expect(await t.mutation(internal.crmActions.claim, { actionId: agents })).toBeNull();
+    expect(await t.run((ctx) => ctx.db.get(agents))).toMatchObject({ state: "cancelled", resultCode: "agent_archived" });
+    await bringBack();
     await owner.mutation(api.dealmakerTeam.pauseLead, { workspaceId, contactRef: "con1", reason: "Said stop." });
     expect(await t.mutation(internal.crmActions.claim, { actionId: action._id })).toBeNull();
     expect((await t.run((ctx) => ctx.db.get(action._id)))?.resultCode).toBe("paused");

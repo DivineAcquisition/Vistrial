@@ -66,6 +66,8 @@ export const make = internalAction({
       }
       const references = await styleReferences(ctx, plan.styleRefs);
       for (let attempt = 1; attempt <= DESIGN_ATTEMPTS; attempt += 1) {
+        // Another paid attempt is new work: it stops here if the agent was archived meanwhile.
+        if (attempt > 1 && !(await ctx.runQuery(internal.creativeImages.forMake, { imageId: args.imageId }))) break;
         const image = await makeImage({ ...request, references });
         const read = await readWords(route, image);
         if (missingText(plan.expected, read.lines).length > 0) continue;

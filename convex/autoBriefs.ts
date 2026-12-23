@@ -23,6 +23,7 @@ import { capsFor } from "./lib/modelChoice";
 import { isAdmin } from "./lib/roles";
 import { settingsOf } from "./playbookInterview";
 import { SKILL_SLUG } from "./skills/dealBriefing/shapes";
+import { lifecycleStop } from "./lib/agentLifecycle";
 
 type Scope = { workspaceId: Id<"workspaces">; clientId?: Id<"clients"> };
 
@@ -117,7 +118,7 @@ export async function dealmakerOn(ctx: Pick<QueryCtx, "db">, workspaceId: Id<"wo
     .query("workspaceAgents")
     .withIndex("by_workspace_agent", (q) => q.eq("workspaceId", workspaceId).eq("agentId", agent._id))
     .unique();
-  return link?.state === "on";
+  return link?.state === "on" && !(await lifecycleStop(ctx, { workspaceId, agentSlug: SALES_CONVERSION }));
 }
 
 /** One organization's or client's automatic briefs: due calls within the cap, then yesterday's post. */

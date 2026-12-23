@@ -11,6 +11,8 @@ describe("load order", () => {
     ["the run path", () => import("./runs")],
     ["the role registry", () => import("./lib/engineeringOs/registry")],
     ["the Engineering OS functions", () => import("./engineeringOs")],
+    ["the Agents and Skills library", () => import("./engineeringOsLibrary")],
+    ["the schema", () => import("./schema")],
   ])("every tool has its code when %s load first", async (_, load) => {
     vi.resetModules();
     await load();

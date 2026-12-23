@@ -25,6 +25,7 @@ import { markOf } from "./lib/models";
 import { canonicalUrl } from "./lib/sourceRefs";
 import { completeWithTools } from "./lib/toolRouter";
 import { assertCanSpend, chargeUsage } from "./lib/billing";
+import { lifecycleStop, stopWords } from "./lib/agentLifecycle";
 
 const SKILL = "market-intelligence";
 /** Per answer and per approved research, so one follow-up can never run away. */
@@ -118,6 +119,8 @@ export const ask = workspaceMutation({
     if (!project || project.workspaceId !== ctx.workspaceId) notFound();
     const text = args.text.replace(/\s+/g, " ").trim().slice(0, 1000);
     if (!text) return null;
+    const stopped = await lifecycleStop(ctx, { workspaceId: ctx.workspaceId, agentSlug: GROWTH_ARCHITECT });
+    if (stopped) throw userError(stopWords(stopped));
     if ((await spentOn(ctx, project._id)) >= MAX_FOLLOWUP_CENTS) throw userError(`This session's follow-ups have reached their limit of ${creditWords(priceFor(MAX_FOLLOWUP_CENTS))}. Start a new session.`);
     const busy = await ctx.db
       .query("sessionChats")
@@ -146,6 +149,8 @@ export const run = workspaceMutation({
     const row = await ctx.db.get(args.chatId);
     if (!row || row.workspaceId !== ctx.workspaceId) notFound();
     if (row.kind !== "proposal" || row.status !== "proposed") throw userError("That research is not waiting to run.");
+    const stopped = await lifecycleStop(ctx, { workspaceId: ctx.workspaceId, agentSlug: GROWTH_ARCHITECT, asked: { at: row.at } });
+    if (stopped) throw userError(stopWords(stopped));
     if ((await spentOn(ctx, row.projectId)) >= MAX_FOLLOWUP_CENTS) throw userError(`This session's follow-ups have reached their limit of ${creditWords(priceFor(MAX_FOLLOWUP_CENTS))}. Start a new session.`);
     await ctx.db.patch(row._id, { status: "running" });
     await writeAudit(ctx, { workspaceId: ctx.workspaceId, actorType: "user", actorId: ctx.identity.subject, action: "followup.research_approved", subject: row._id });
@@ -201,7 +206,10 @@ export const context = internalQuery({
     // route runs, and the answer records the model that did.
     const routeFor = async (workKind: "classify" | "write" | "research", webSearch: boolean) => (await resolveRoute(ctx, workKind, message.modelChoice, { webSearch })).route;
     const mode: Mode = message.mode ?? "thorough";
+    const stopped = await lifecycleStop(ctx, { workspaceId: message.workspaceId, agentSlug: GROWTH_ARCHITECT, asked: { at: message.at } });
     return {
+      /** Set when Strategist was archived or changed since this was asked: no model is called. */
+      stopped: stopped ? stopWords(stopped) : null,
       message,
       project: { id: project._id, objective: project.objective, market: project.market, geography: project.geography },
       report: version?.body?.slice(0, 12_000) ?? "",
@@ -293,6 +301,10 @@ export const answer = internalAction({
   handler: async (ctx, args) => {
     const state = await ctx.runQuery(internal.followups.context, { chatId: args.chatId });
     if (!state) return null;
+    if (state.stopped) {
+      await ctx.runMutation(internal.followups.save, { chatId: args.chatId, text: state.stopped, status: "failed", costCents: 0 });
+      return null;
+    }
     const route = state.answerRoute as ModelRoute | null;
     if (!route) {
       await ctx.runMutation(internal.followups.save, { chatId: args.chatId, text: "Vistrial can't answer follow-ups on this deployment yet.", status: "failed", costCents: 0 });
@@ -350,6 +362,10 @@ export const research = internalAction({
   handler: async (ctx, args) => {
     const state = await ctx.runQuery(internal.followups.context, { chatId: args.chatId });
     if (!state) return null;
+    if (state.stopped) {
+      await ctx.runMutation(internal.followups.save, { chatId: args.chatId, text: state.stopped, status: "failed", costCents: 0 });
+      return null;
+    }
     const route = state.researchRoute as ModelRoute | null;
     const proposal = state.message.data as { searches?: string[] } | null;
     const question = [...state.history].reverse().find((row) => row.startsWith("Owner:"))?.slice(7) ?? state.project.objective;

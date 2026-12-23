@@ -25,6 +25,7 @@ import { serverMutation, workspaceMutation } from "./lib/builders";
 import { proposeCrmAction } from "./lib/crm/act";
 import { notFound, userError } from "./lib/errors";
 import { requireWork } from "./lib/roles";
+import { lifecycleStop } from "./lib/agentLifecycle";
 
 export const PAGE_TEXT = {
   notApproved: "A person approves the proposal in Approvals before it can be shared.",
@@ -212,6 +213,7 @@ export const nudges = internalMutation({
       if (!row.token || !row.sharedAt || row.firstViewedAt || row.acceptedAt || row.nudgedAt || !row.contactRef) continue;
       if (now - row.sharedAt < NUDGE_DAYS * DAY) continue;
       if (!(await pageState(ctx, row)).open) continue;
+      if (await lifecycleStop(ctx, { workspaceId: row.workspaceId, agentSlug: SALES_CONVERSION })) continue;
       const email = nudgeEmail({ leadName: row.leadName, sharedAt: row.sharedAt, url: pageUrl(row.token) });
       const nudgeDraftId = await fileAgentDraft(ctx, {
         workspaceId: row.workspaceId,

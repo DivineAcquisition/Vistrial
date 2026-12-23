@@ -113,10 +113,22 @@ export const WORKSPACE_TABLES: readonly (readonly [table: TableNames, index: str
   ["playbookLessons", "by_workspace_client"],
   ["engineeringOsFixtures", "by_workspace"],
   ["engineeringOsGrants", "by_binding"],
+  ["engineeringOsOwners", "by_skill"],
+  ["engineeringOsWork", "by_workspace"],
+  ["engineeringOsTriggers", "by_workspace"],
+  ["engineeringOsTransfers", "by_workspace"],
+  ["engineeringOsEvents", "by_workspace"],
+  ["agentLifecycles", "by_subject"],
 ];
 
 /** No index starts with their workspace. Each belongs to a row of a table above, or is a sign-in state that expires. */
 export const CHILD_TABLES: readonly TableNames[] = ["crmActions", "crmActivities", "crmCallDays", "crmContacts", "crmDeals", "crmOauthStates", "crmPendingInstalls", "crmPipelines", "crmSummaries", "crmSyncRuns", "intakeMessages", "integrationOauthStates", "metaOauthStates", "sessionChats", "sessionFiles"];
+
+/**
+ * Written only by Engineering OS's own library as someone tries it out. In a synthetic workspace every row in them is
+ * invented, so a reset lists them with the seeded ones, counts them in the confirmation and removes them too.
+ */
+export const LIBRARY_TABLES: ReadonlySet<TableNames> = new Set<TableNames>(["engineeringOsGrants", "engineeringOsOwners", "engineeringOsWork", "engineeringOsTriggers", "engineeringOsTransfers", "engineeringOsEvents", "agentLifecycles"]);
 
 /** Left behind by opening pages, granting access and changing the example. History, not content: kept, and reported. */
 export const HISTORY_TABLES: ReadonlySet<TableNames> = new Set<TableNames>(["auditLog", "staffAccessGrants", "memberVisits", "memberPreferences"]);

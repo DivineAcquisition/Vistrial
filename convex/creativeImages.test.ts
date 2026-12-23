@@ -17,6 +17,7 @@ import { IMAGE_SETUP_WORDS, gptImageQuoteCents, gptImagesOpen, readOpenRouterIma
 import { internal } from "./_generated/api";
 import type { ScriptedModel } from "./lib/toolRouter";
 import schema from "./schema";
+import { archiveAgent } from "../src/lib/testing/archive-agent";
 
 const modules = import.meta.glob(["./**/*.ts", "!./**/*.test.ts"]);
 const makeTester = () => convexTest(schema, modules);
@@ -342,6 +343,21 @@ describe("images for an ad set", () => {
     // One image per variation per placement: 4 × 2, at 5.04 cents of cost each, which is 16 cents of credit.
     const quote = await a.owner.query(api.creativeImages.quote, { workspaceId: a.workspaceId, assetId: a.assetId, placements: ["9:16", "1:1"], look: "photo" });
     expect(quote).toMatchObject({ count: 8, eachCents: 16, totalCents: 128, variations: 4, placements: ["1:1", "9:16"], kitPlacements: ["1:1", "9:16"], canAfford: true, blocked: null });
+
+    // Archived after they were asked for: none is made, and none is charged. Asking while archived is refused.
+    const only = { workspaceId: a.workspaceId, assetId: a.assetId, placements: ["1:1"], look: "photo", confirmedCents: 64 };
+    await a.owner.mutation(api.creativeImages.generate, only);
+    const bringBack = await archiveAgent(t, a.workspaceId, "growth-architect");
+    await settle(t);
+    expect(bodies).toHaveLength(0);
+    expect(await message(a.owner.mutation(api.creativeImages.generate, only))).toMatch(/archived here/);
+    await bringBack();
+    await t.run(async (ctx) => {
+      for (const row of await ctx.db.query("creativeImages").collect()) {
+        expect(row).toMatchObject({ status: "failed", costCents: 0 });
+        await ctx.db.delete(row._id);
+      }
+    });
 
     // Confirming a different total makes nothing.
     expect(await message(a.owner.mutation(api.creativeImages.generate, { workspaceId: a.workspaceId, assetId: a.assetId, placements: ["1:1", "9:16"], look: "photo", confirmedCents: 64 }))).toContain("price changed");

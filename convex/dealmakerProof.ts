@@ -17,6 +17,7 @@ import { crmFor, type CrmView } from "./lib/crm/read";
 import { buildBoard } from "./lib/dealmaker/board";
 import { DAY, HOUR, MAX_WINDOW_DAYS, beforeAndAfter, dealsInvolved, scorecard, timeSaved, weekStart } from "./lib/dealmaker/proof";
 import { boardInputFor } from "./pipelineBoard";
+import { lifecycleStop } from "./lib/agentLifecycle";
 
 type Scope = { workspaceId: Id<"workspaces">; clientId?: Id<"clients"> };
 type ReadCtx = QueryCtx & { workspaceId: Id<"workspaces">; clients: ClientScope };
@@ -137,6 +138,7 @@ export const postScorecard = internalMutation({
   handler: async (ctx, args) => {
     const connection = await ctx.db.get(args.connectionId);
     if (!connection) return null;
+    if (await lifecycleStop(ctx, { workspaceId: connection.workspaceId, agentSlug: SALES_CONVERSION })) return null;
     const scope: Scope = { workspaceId: connection.workspaceId, ...(connection.clientId ? { clientId: connection.clientId } : {}) };
     const crm = await crmFor(ctx, scope);
     if (!crm) return null;

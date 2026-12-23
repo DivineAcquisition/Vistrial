@@ -42,6 +42,7 @@ import { markOf, parseChoice } from "./lib/models";
 import { completeWithTools } from "./lib/toolRouter";
 import { moveFilesToProject } from "./files";
 import { assertCanSpend, chargeUsage } from "./lib/billing";
+import { lifecycleStop } from "./lib/agentLifecycle";
 
 function assertEditor(role: string) {
   requireWork(role);
@@ -416,7 +417,9 @@ export const load = internalQuery({
     // The conversation's own pick, else the model its person last chose for research, judged against the research it leads to.
     const needs = skillNeeds("market-intelligence");
     const choice = row.modelChoice ?? (await rememberedModel(ctx, row.workspaceId, row.createdBy, needs));
-    const { route } = await resolveRoute(ctx, "classify", choice, needs);
+    // Archived or changed since the last message: no model is called. The set questions still work, and starting is refused.
+    const stopped = await lifecycleStop(ctx, { workspaceId: row.workspaceId, agentSlug: row.agentSlug, asked: { at: row.updatedAt } });
+    const { route } = stopped ? { route: null } : await resolveRoute(ctx, "classify", choice, needs);
     const files = await ctx.db
       .query("sessionFiles")
       .withIndex("by_intake", (q) => q.eq("intakeId", row._id))

@@ -18,6 +18,7 @@ import { DEFAULT_APP_URL, REMINDER_FROM, checkInDueEmail, firstPackageEmail, isR
 import { readReport } from "./skills/marketIntelligence/shapes";
 import { bareTitle, focusOf } from "./skills/offerIntelligence/firstPackage";
 import { readAnalysis } from "./skills/offerIntelligence/shapes";
+import { lifecycleStop } from "./lib/agentLifecycle";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** A check-in that came due longer ago than this is not emailed: it is old news, and the Home screen still lists it. */
@@ -197,7 +198,9 @@ export const reportToAnnounce = internalQuery({
     if (!asset || !isReportKind(asset.kind) || !asset.createdByRun) return null;
     if (asset.status !== "draft" && asset.status !== "needsReview") return null;
     // A first-package report is announced once, in the package's own email.
-    if ((await ctx.db.get(asset.createdByRun))?.packageId) return null;
+    const run = await ctx.db.get(asset.createdByRun);
+    if (run?.packageId) return null;
+    if (run && (await lifecycleStop(ctx, { workspaceId: run.workspaceId, agentSlug: run.agentSlug, asked: { revisions: run.lifecycle } }))) return null;
     const workspace = await openWorkspace(ctx, asset.workspaceId);
     if (!workspace) return null;
     const versions = await ctx.db

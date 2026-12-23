@@ -18,6 +18,8 @@ import { clientForNew, clientHere, type ClientScope } from "./lib/clients";
 import { notFound, userError } from "./lib/errors";
 import { isOwner } from "./lib/roles";
 import { SAMPLE_PASSAGE, VOICE_LIMITS, VOICE_TEXT, consentStatement, sameName, voiceFailWords } from "./lib/dealmaker/voice";
+import { lifecycleStop, stopWords } from "./lib/agentLifecycle";
+import { SALES_CONVERSION } from "./catalog";
 
 type Scope = { workspaceId: Id<"workspaces">; clientId?: Id<"clients"> };
 type ReadCtx = QueryCtx & { workspaceId: Id<"workspaces">; clients: ClientScope };
@@ -285,6 +287,8 @@ export const makeAudio = workspaceMutation({
     const problem = await voiceProblem(ctx, scope);
     if (problem) throw userError(problem);
     if (row.audio?.status === "making") return null;
+    const stopped = await lifecycleStop(ctx, { workspaceId: row.workspaceId, agentSlug: SALES_CONVERSION });
+    if (stopped) throw userError(stopWords(stopped));
     await dropAudio(ctx, row);
     await ctx.db.patch(row._id, { audio: { status: "making", text: row.body, at: Date.now() }, updatedAt: Date.now() });
     await ctx.scheduler.runAfter(0, internal.voiceNotes.renderAudio, { draftId: row._id });
@@ -297,8 +301,10 @@ export const audioJob = internalQuery({
   handler: async (ctx, args) => {
     const row = await ctx.db.get(args.draftId);
     if (!row || row.audio?.status !== "making") return null;
+    const stopped = await lifecycleStop(ctx, { workspaceId: row.workspaceId, agentSlug: SALES_CONVERSION, asked: { at: row.audio.at } });
+    if (stopped) return { text: row.audio.text, providerVoiceId: null, stopped: stopped.code };
     const voice = await currentVoice(ctx, { workspaceId: row.workspaceId, ...(row.clientId ? { clientId: row.clientId } : {}) });
-    return { text: row.audio.text, providerVoiceId: voice?.status === "ready" ? (voice.providerVoiceId ?? null) : null };
+    return { text: row.audio.text, providerVoiceId: voice?.status === "ready" ? (voice.providerVoiceId ?? null) : null, stopped: null };
   },
 });
 
@@ -330,6 +336,10 @@ export const renderAudio = internalAction({
     if (!job) return null;
     const fail = (failCode: string) => ctx.runMutation(internal.voiceNotes.finishAudio, { draftId: args.draftId, text: job.text, failCode });
     try {
+      if (job.stopped) {
+        await fail(job.stopped);
+        return null;
+      }
       const key = providerKey();
       if (!key) {
         await fail("not_set_up");

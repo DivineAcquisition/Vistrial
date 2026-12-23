@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import { byRep, endOfDay, localHour, type DayCall } from "./lib/dealmaker/endOfDay";
 import schema from "./schema";
+import { archiveAgent } from "../src/lib/testing/archive-agent";
 
 const modules = import.meta.glob(["./**/*.ts", "!./**/*.test.ts"]);
 const person = (subject: string) => ({ subject, issuer: "https://clerk.test", tokenIdentifier: `x|${subject}`, name: subject, email: `${subject}@example.com` });
@@ -173,6 +174,10 @@ describe("the report and the evening post", () => {
     // Before 18:00 local, nothing is posted; after it, one post, and only one.
     expect(await t.mutation(internal.endOfDay.sweep, {})).toEqual({ posted: 0 });
     vi.setSystemTime(NOW + 3 * HOUR);
+    // Archived here, Dealmaker posts nothing. Otherwise it is due.
+    const bringBack = await archiveAgent(t, workspaceId, "sales-conversion");
+    expect(await t.mutation(internal.endOfDay.sweep, {})).toEqual({ posted: 0 });
+    await bringBack();
     expect(await t.mutation(internal.endOfDay.sweep, {})).toEqual({ posted: 1 });
     vi.setSystemTime(NOW + 4 * HOUR);
     expect(await t.mutation(internal.endOfDay.sweep, {})).toEqual({ posted: 0 });

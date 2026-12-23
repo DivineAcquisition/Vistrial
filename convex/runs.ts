@@ -45,6 +45,7 @@ import { assertDeclared, skillFor } from "./lib/skills";
 import { assertCanSpend, chargeUsage } from "./lib/billing";
 import { requireSpendApproval } from "./lib/approvals";
 import { runChanged } from "./lib/briefing";
+import { lifecycleStop, revisionsOf, stopWords } from "./lib/agentLifecycle";
 
 const OPEN = new Set(["queued", "running", "waiting"]);
 
@@ -92,6 +93,12 @@ async function stopRun(
   });
   // The Briefing hears of it, and any draft the run made joins the approvals queue.
   await runChanged(ctx, run._id);
+}
+
+/** What the agent's or skill's state in this organization says about a run already under way. */
+function runStop(ctx: QueryCtx, run: Doc<"agentRuns">) {
+  const version = run.skillVersion ?? skillFor(run.skillSlug)?.version;
+  return lifecycleStop(ctx, { workspaceId: run.workspaceId, agentSlug: run.agentSlug, ...(version ? { skill: { slug: run.skillSlug, version } } : {}), asked: { revisions: run.lifecycle } });
 }
 
 /** The person who started the run must still be an active member, or the run stops. */
@@ -394,6 +401,9 @@ export async function startRunFor(
     .unique();
   if (!link || link.state === "off") throw userError(`Turn on the ${agent.name} first.`);
   if (skill.agentSlug !== agent.slug) notFound();
+  const version = { slug: skill.slug, version: skill.version };
+  const stopped = await lifecycleStop(ctx, { workspaceId, agentSlug: agent.slug, skill: version });
+  if (stopped) throw userError(stopWords(stopped));
   const gate = await controls(ctx, workspaceId);
   // A dearer chosen model may spend more, in step with its price, and the spending limit is judged against that.
   const caps = await capsFor(ctx, { workspaceId, agentSlug: args.agentSlug, skillSlug: args.skillSlug, choice: modelChoice, mode: args.mode });
@@ -407,6 +417,7 @@ export async function startRunFor(
     agentSlug: args.agentSlug,
     skillSlug: args.skillSlug,
     skillVersion: skill.version,
+    lifecycle: await revisionsOf(ctx, workspaceId, agent.slug, version),
     status: blocked ? "stopped" : "queued",
     startedBy: userId,
     inputRef: project?._id ?? inputRef ?? args.skillSlug,
@@ -555,6 +566,12 @@ export const prepare = internalMutation({
     // A run finishes on the version it started on. When that version is gone it stops, rather than carry on under another.
     if (run.skillVersion !== undefined && run.skillVersion !== skill.version) {
       await recordFailure(ctx, run, index, idempotencyKey, "skill_version_changed", "tool");
+      return { done: true as const };
+    }
+    // Archived, or changed, since this run was started. What it already made stays; nothing more is done.
+    const stopped = await runStop(ctx, run);
+    if (stopped) {
+      await recordFailure(ctx, run, index, idempotencyKey, stopped.code, "tool");
       return { done: true as const };
     }
     const next = await skill.nextStep({
@@ -790,6 +807,12 @@ export const commitTool = internalMutation({
     if (!OPEN.has(run.status)) return { status: run.status };
     assertDeclared(run.skillSlug, args.toolSlug);
     const steps = await stepCount(ctx, run);
+    // Asked again here, in the same transaction as the tool's own effect.
+    const stopped = await runStop(ctx, run);
+    if (stopped) {
+      await recordFailure(ctx, run, args.index, args.idempotencyKey, stopped.code, "tool", NO_SPEND, 0, args.toolSlug, args.phase);
+      return { status: "failed" as const };
+    }
 
     const phase = args.phase ? { phase: args.phase } : {};
     const handler = mutationTools()[args.toolSlug];

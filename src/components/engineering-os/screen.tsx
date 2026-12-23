@@ -1,7 +1,7 @@
 "use client";
 
 import { useConvexConnectionState, useMutation, useQueries } from "convex/react";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 import { useConvexReady } from "@/components/providers/convex-ready";
 import { useWorkspaceShell } from "@/components/shell/shell-context";
@@ -9,10 +9,8 @@ import { describeError } from "@/lib/errors/user-error";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import type { RoleList } from "./roles";
+import { PATIENCE_MS, usePast } from "./use-past";
 import { EngineeringOsView, type Overview } from "./view";
-
-/** How long to wait for a backend that never connected before saying so. */
-const PATIENCE_MS = 8_000;
 
 /** The page, fed by Convex. Before anyone is known it shows only its frame, never an example. */
 export function EngineeringOsScreen() {
@@ -22,20 +20,6 @@ export function EngineeringOsScreen() {
   if (!shell) return <EngineeringOsView state={{ kind: "loading" }} />;
   // Keyed, so nothing read for one organization is ever drawn under another.
   return <LiveScreen key={shell.workspaceId} workspaceId={shell.workspaceId} />;
-}
-
-/** True once `at` has passed. Time passing does not re-run a query, so the page has to notice for itself. */
-function usePast(at: number | null): boolean {
-  const [past, setPast] = useState(false);
-  useEffect(() => {
-    if (at === null) return;
-    const timer = setTimeout(() => setPast(true), Math.min(2 ** 31 - 1, Math.max(0, at - Date.now())));
-    return () => {
-      clearTimeout(timer);
-      setPast(false);
-    };
-  }, [at]);
-  return past;
 }
 
 export function LiveScreen({ workspaceId }: { workspaceId: Id<"workspaces"> }) {

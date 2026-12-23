@@ -24,6 +24,8 @@ import { notFound, userError } from "./lib/errors";
 import { CALENDAR_LINK_SCOPE, PROVIDERS, readiness } from "./lib/integrations/providers";
 import { DEFAULT_APP_URL } from "./lib/reminderEmail";
 import { settingsOf } from "./playbookInterview";
+import { lifecycleStop } from "./lib/agentLifecycle";
+import { SALES_CONVERSION } from "./catalog";
 
 export const LINK_ACTION = "dealmaker.brief_link";
 
@@ -99,6 +101,7 @@ export const linkTarget = internalQuery({
   handler: async (ctx, args) => {
     const row = await ctx.db.get(args.briefingId);
     if (!row || row.status !== "ready" || !row.startsAt || row.calendarLink) return null;
+    if (await lifecycleStop(ctx, { workspaceId: row.workspaceId, agentSlug: SALES_CONVERSION, asked: { at: row.createdAt } })) return null;
     const scope = { workspaceId: row.workspaceId, ...(row.clientId ? { clientId: row.clientId } : {}) };
     if (!(await settingsOf(ctx, scope))?.calendarBriefLinks) return null;
     const crm = await crmFor(ctx, scope);

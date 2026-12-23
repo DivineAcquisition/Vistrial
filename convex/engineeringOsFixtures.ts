@@ -14,10 +14,13 @@ import { v } from "convex/values";
 import type { Doc, Id, TableNames } from "./_generated/dataModel";
 import { internalMutation, internalQuery, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { writeAudit } from "./lib/audit";
-import { HISTORY_TABLES, WORKSPACE_TABLES } from "./lib/engineeringOs/dependents";
+import { HISTORY_TABLES, LIBRARY_TABLES, WORKSPACE_TABLES } from "./lib/engineeringOs/dependents";
 import { backendEnvironment } from "./lib/engineeringOs/environment";
 import { FIXTURES, FIXTURE_KEYS, FIXTURE_VERSION, HARBORLINE_PERSON, fixtureKeyValidator, type FixtureKey } from "./lib/engineeringOs/fixtures";
+import { ACCOUNTING_BRIEF, CHANNEL_SKILL, planChannels } from "./lib/engineeringOs/channelPlan";
+import { EXAMPLE_SKILL } from "./lib/engineeringOs/contracts";
 import { SEEDED_GRANTS } from "./lib/engineeringOs/registry";
+import { GROWTH_ARCHITECT } from "./catalog";
 import { userError } from "./lib/errors";
 
 type Entry = { table: string; id: string };
@@ -40,13 +43,17 @@ async function fixtureRow(ctx: QueryCtx, key: FixtureKey): Promise<Doc<"engineer
   return rows[0] ?? null;
 }
 
+/** More library rows than this in one table and a reset refuses, so it never leaves some behind unsaid. */
+const MOST = 1000;
+
 /** Every row in any table that belongs to this workspace. */
 async function rowsOf(ctx: QueryCtx, workspaceId: Id<"workspaces">): Promise<Entry[]> {
   const out: Entry[] = [];
   for (const [table, index] of WORKSPACE_TABLES) {
     // The table and its index are a pair from a list a test keeps true (convex/engineeringOs.test.ts).
-    const rows = await (ctx.db.query(table) as unknown as ByWorkspace).withIndex(index, (q) => q.eq("workspaceId", workspaceId)).take(200);
+    const rows = await (ctx.db.query(table) as unknown as ByWorkspace).withIndex(index, (q) => q.eq("workspaceId", workspaceId)).take(LIBRARY_TABLES.has(table) ? MOST : 200);
     for (const row of rows) out.push({ table, id: row._id });
+    if (rows.length === MOST) out.push({ table: "over", id: table });
   }
   return out;
 }
@@ -69,7 +76,8 @@ async function problemsOf(ctx: QueryCtx, row: Doc<"engineeringOsFixtures">) {
   }
   const rows = await rowsOf(ctx, row.workspaceId);
   for (const entry of rows) {
-    if (!row.manifest.some((known) => same(known, entry)) && !HISTORY_TABLES.has(entry.table as TableNames)) problems.push(`${entry.table} ${entry.id} was added by someone, not by the seed.`);
+    const ours = HISTORY_TABLES.has(entry.table as TableNames) || LIBRARY_TABLES.has(entry.table as TableNames);
+    if (!row.manifest.some((known) => same(known, entry)) && !ours) problems.push(`${entry.table} ${entry.id} was added by someone, not by the seed.`);
   }
   if (workspace?.accountId) {
     const accountId = workspace.accountId;
@@ -78,7 +86,10 @@ async function problemsOf(ctx: QueryCtx, row: Doc<"engineeringOsFixtures">) {
     const people = await ctx.db.query("accountMembers").withIndex("by_account", (q) => q.eq("accountId", accountId)).take(200);
     for (const person of people) if (!row.manifest.some((known) => same(known, { table: "accountMembers", id: person._id }))) problems.push(`accountMembers ${person._id} was added by someone, not by the seed.`);
   }
-  return { problems, kept: rows.filter((entry) => HISTORY_TABLES.has(entry.table as TableNames)) };
+  // What people made with the library since. All of it invented, and gone with the example.
+  const made = rows.filter((entry) => LIBRARY_TABLES.has(entry.table as TableNames) && !row.manifest.some((known) => same(known, entry)));
+  if (rows.some((entry) => entry.table === "over")) problems.push("There are more records than one reset can remove.");
+  return { problems, made, kept: rows.filter((entry) => HISTORY_TABLES.has(entry.table as TableNames)) };
 }
 
 async function plant(ctx: MutationCtx, key: FixtureKey, people: Person[]) {
@@ -111,8 +122,25 @@ async function plant(ctx: MutationCtx, key: FixtureKey, people: Person[]) {
   for (const binding of SEEDED_GRANTS) {
     await add("engineeringOsGrants", await ctx.db.insert("engineeringOsGrants", { workspaceId, roleId: binding.roleId, skillSlug: binding.skillSlug, version: binding.version, state: "enabled", changedBy: "engineeringOs", changedAt: now }));
   }
+  await plantLibrary(ctx, add, { workspaceId, clientId, fixtureId: id }, people[0].userId, now);
   await ctx.db.patch(id, { manifest });
   return { fixture: key, workspaceId, records: manifest.length };
+}
+
+const DAY = 86_400_000;
+
+/** Something to look at in the library: finished work with its result, one older record without a version, and two schedules. */
+async function plantLibrary(ctx: MutationCtx, add: <T extends TableNames>(table: T, id: Id<T>) => Promise<Id<T>>, scope: { workspaceId: Id<"workspaces">; clientId: Id<"clients">; fixtureId: Id<"engineeringOsFixtures"> }, operator: string, now: number) {
+  const input = ACCOUNTING_BRIEF.input(scope.clientId);
+  const past = { ...scope, roleId: GROWTH_ARCHITECT, skillSlug: CHANNEL_SKILL, origin: "seeded" as const, payload: JSON.stringify(input), output: JSON.stringify(planChannels(input)), status: "done" as const, attempt: 1, filing: { state: "none" as const }, requestedBy: operator };
+  await add("engineeringOsWork", await ctx.db.insert("engineeringOsWork", { ...past, createdAt: now - 30 * DAY, finishedAt: now - 30 * DAY }));
+  await add("engineeringOsWork", await ctx.db.insert("engineeringOsWork", { ...past, version: 1, createdAt: now - 7 * DAY, finishedAt: now - 7 * DAY }));
+  for (const [roleId, skillSlug, name] of [
+    [GROWTH_ARCHITECT, CHANNEL_SKILL, "Monday channel plan"],
+    ["inspector", EXAMPLE_SKILL, "Friday report count"],
+  ]) {
+    await add("engineeringOsTriggers", await ctx.db.insert("engineeringOsTriggers", { ...scope, roleId, skillSlug, version: 1, name, state: "active", everyDays: 7, nextAt: now + 7 * DAY, enabledBy: operator, lifecycle: { agent: 0, skill: 0 }, changedAt: now }));
+  }
 }
 
 /** A real person who already works here. The demo never becomes anyone's first or only organization. */
@@ -167,8 +195,8 @@ export const inspect = internalQuery({
         fixtures.push({ fixture: key, present: false as const });
         continue;
       }
-      const { problems, kept } = await problemsOf(ctx, row);
-      fixtures.push({ fixture: key, present: true as const, workspaceId: row.workspaceId, version: row.version, records: row.manifest.length, reviewed: row.reviewedAt !== undefined, history: kept.length, problems });
+      const { problems, kept, made } = await problemsOf(ctx, row);
+      fixtures.push({ fixture: key, present: true as const, workspaceId: row.workspaceId, version: row.version, records: row.manifest.length, addedSince: made.length, reviewed: row.reviewedAt !== undefined, history: kept.length, problems });
     }
     return { deployment: args.target, version: FIXTURE_VERSION, fixtures };
   },
@@ -183,13 +211,14 @@ export const reset = internalMutation({
     requireTarget(args.target);
     const row = await fixtureRow(ctx, args.fixture);
     if (!row) return { state: "nothing" as const, removed: 0 };
-    const { problems, kept } = await problemsOf(ctx, row);
+    const { problems, kept, made } = await problemsOf(ctx, row);
     if (problems.length) return { state: "refused" as const, removed: 0, problems };
-    const confirmation = confirmationFor(args.fixture, row.manifest.length);
-    if (args.confirm === undefined) return { state: "preview" as const, removed: 0, wouldRemove: row.manifest, keeps: kept, confirmation };
+    const going = [...row.manifest, ...made];
+    const confirmation = confirmationFor(args.fixture, going.length);
+    if (args.confirm === undefined) return { state: "preview" as const, removed: 0, wouldRemove: going, keeps: kept, confirmation };
     if (args.confirm !== confirmation) return { state: "refused" as const, removed: 0, problems: ["The confirmation is not the one this preview gives."] };
-    for (const entry of row.manifest) await ctx.db.delete(ctx.db.normalizeId(entry.table as TableNames, entry.id)!);
-    await writeAudit(ctx, { actorType: "system", actorId: "engineeringOs", action: "engineeringOs.reset", subject: args.fixture, count: row.manifest.length });
-    return { state: "removed" as const, removed: row.manifest.length, keeps: kept };
+    for (const entry of going) await ctx.db.delete(ctx.db.normalizeId(entry.table as TableNames, entry.id)!);
+    await writeAudit(ctx, { actorType: "system", actorId: "engineeringOs", action: "engineeringOs.reset", subject: args.fixture, count: going.length });
+    return { state: "removed" as const, removed: going.length, keeps: kept };
   },
 });

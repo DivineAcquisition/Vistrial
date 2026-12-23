@@ -11,7 +11,9 @@ import { TOOLS, type ToolSlug } from "../registry";
 import { skillFor } from "../skills";
 import { ADVISOR_CONTRACTS } from "./advisorContracts";
 import { EFFECTS, EXAMPLE_SKILL, exampleContract, existingContracts, inputProblem, outputProblem, type SkillContract } from "./contracts";
+import { CHANNEL_SKILL, channelPlanContract } from "./channelPlan";
 import { PLANNED_CONTRACTS } from "./plannedContracts";
+import { TEST_DOUBLES, type TestDouble } from "./testDoubles";
 
 export const GROUPS = ["coordination", "growth", "consulting", "engineering"] as const;
 export type Group = (typeof GROUPS)[number];
@@ -44,6 +46,8 @@ export type Registry = {
   roles: readonly RoleDefinition[];
   contracts: readonly SkillContract[];
   bindings: readonly Binding[];
+  /** Not roles: stand-ins for trying a transfer in a synthetic workspace. Never counted or shown among the 14. */
+  testDoubles: readonly TestDouble[];
   /** Old slug to the id that took it over. */
   aliases: Readonly<Record<string, string>>;
 };
@@ -83,7 +87,7 @@ const PROPOSED: readonly [roleId: string, skillSlug: string][] = [
 const ownerId = (contract: SkillContract) => ("agentSlug" in contract.owner ? contract.owner.agentSlug : contract.owner.roleId);
 
 function build(): Registry {
-  const contracts = [...existingContracts(), ...PLANNED_CONTRACTS, ...ADVISOR_CONTRACTS, exampleContract];
+  const contracts = [...existingContracts(), ...PLANNED_CONTRACTS, ...ADVISOR_CONTRACTS, exampleContract, channelPlanContract];
   const versionOf = (slug: string) => contracts.find((row) => row.slug === slug)!.version;
   return {
     roles: ROLES.map((role, sort) => ({ ...role, sort })),
@@ -93,26 +97,31 @@ function build(): Registry {
       { roleId: "director", skillSlug: EXAMPLE_SKILL, version: exampleContract.version, basis: "shared", tools: [] },
       ...PROPOSED.map(([roleId, skillSlug]): Binding => ({ roleId, skillSlug, version: versionOf(skillSlug), basis: "proposed", tools: [] })),
     ],
+    testDoubles: TEST_DOUBLES,
     aliases: { ...RENAMED_AGENTS, creator: MARKETER },
   };
 }
 
 export const REGISTRY: Registry = build();
 
-/** Which bindings a synthetic workspace starts with. Only the harmless example: its two roles share it. */
-export const SEEDED_GRANTS = REGISTRY.bindings.filter((row) => row.skillSlug === EXAMPLE_SKILL);
+/** Which bindings a synthetic workspace starts with. Only the harmless examples. */
+export const SEEDED_GRANTS = REGISTRY.bindings.filter((row) => row.skillSlug === EXAMPLE_SKILL || row.skillSlug === CHANNEL_SKILL);
 
 export type Lookup<T> = { ok: true; found: T } | { ok: false; reason: "unknown_role" | "ambiguous_alias" | "unknown_skill" | "version_unavailable" | "not_bound" };
 
-/** A role by its id, or by an old slug it took over. Follows aliases once each, so a cycle ends in a refusal. */
+const everyone = (registry: Registry): readonly RoleDefinition[] => [...registry.roles, ...registry.testDoubles];
+
+export const isTestDouble = (registry: Registry, id: string) => registry.testDoubles.some((row) => row.id === id);
+
+/** A role or test double by its id, or by an old slug it took over. Follows aliases once each, so a cycle ends in a refusal. */
 export function findRole(registry: Registry, id: string): Lookup<RoleDefinition> {
   let current = id;
   for (const seen = new Set<string>(); Object.hasOwn(registry.aliases, current); current = registry.aliases[current]) {
     // A name that is both a role and an alias could mean two things.
-    if (seen.has(current) || registry.roles.some((role) => role.id === current)) return { ok: false, reason: "ambiguous_alias" };
+    if (seen.has(current) || everyone(registry).some((role) => role.id === current)) return { ok: false, reason: "ambiguous_alias" };
     seen.add(current);
   }
-  const found = registry.roles.filter((role) => role.id === current);
+  const found = everyone(registry).filter((role) => role.id === current);
   return found.length === 1 ? { ok: true, found: found[0] } : { ok: false, reason: found.length ? "ambiguous_alias" : "unknown_role" };
 }
 
@@ -150,8 +159,8 @@ export function registryProblems(registry: Registry): string[] {
   const twice = (label: string, values: string[]) => {
     for (const value of new Set(values.filter((row, index) => values.indexOf(row) !== index))) out.push(`${label} ${value} is used twice.`);
   };
-  twice("Role id", registry.roles.map((row) => row.id));
-  twice("Role name", registry.roles.map((row) => row.name.toLowerCase()));
+  twice("Role id", everyone(registry).map((row) => row.id));
+  twice("Role name", everyone(registry).map((row) => row.name.toLowerCase()));
   twice("Agent", registry.roles.flatMap((row) => row.agentSlug ?? []));
   twice("Contract", registry.contracts.map((row) => `${row.slug}@${row.version}`));
   twice("Binding", registry.bindings.map((row) => `${row.roleId}:${row.skillSlug}@${row.version}`));

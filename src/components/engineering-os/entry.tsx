@@ -7,9 +7,9 @@ import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { WrenchIcon } from "@/components/icons";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
+import { ENGINEERING_OS_PATH, LIBRARY_PATH } from "@/lib/shell/navigation";
 
-export const ENGINEERING_OS_PATH = "/app/engineering-os";
-export const LIBRARY_PATH = `${ENGINEERING_OS_PATH}/library`;
+export { ENGINEERING_OS_PATH, LIBRARY_PATH };
 
 const OnContext = createContext(false);
 
@@ -18,16 +18,24 @@ export function EngineeringOsProvider({ on, children }: { on: boolean; children:
   return <OnContext.Provider value={on}>{children}</OnContext.Provider>;
 }
 
-/** The one way in: a sidebar row, for people the server says may open it. While it loads, or on any refusal, nothing. */
+/** Whether this server is switched on for Engineering OS. It chooses the layout, never what anyone may open. */
+export const useEngineeringOsOn = () => useContext(OnContext);
+
+/** The one way in from the old sidebar: a row, for people the server says may open it. While it loads, or on any refusal, nothing. */
 export function EngineeringOsEntry(props: { workspaceId: Id<"workspaces">; pathname: string; onNavigate?: () => void }) {
   return useContext(OnContext) ? <LiveEntry {...props} /> : null;
 }
 
-function LiveEntry({ workspaceId, pathname, onNavigate }: { workspaceId: Id<"workspaces">; pathname: string; onNavigate?: () => void }) {
+/** The server's answer for this person and workspace. False while it loads and on any refusal. */
+export function useEngineeringOsCapability(workspaceId: Id<"workspaces"> | null): boolean {
   // useQueries hands an error back instead of throwing it, so a refusal here can never take the sidebar down.
   // It needs the same object from one render to the next.
-  const { capability } = useQueries(useMemo(() => ({ capability: { query: api.engineeringOs.capability, args: { workspaceId } } }), [workspaceId]));
-  if (!capability || capability instanceof Error || !capability.available) return null;
+  const { capability } = useQueries(useMemo((): Record<string, { query: typeof api.engineeringOs.capability; args: { workspaceId: Id<"workspaces"> } }> => (workspaceId ? { capability: { query: api.engineeringOs.capability, args: { workspaceId } } } : {}), [workspaceId]));
+  return Boolean(capability && !(capability instanceof Error) && capability.available);
+}
+
+function LiveEntry({ workspaceId, pathname, onNavigate }: { workspaceId: Id<"workspaces">; pathname: string; onNavigate?: () => void }) {
+  if (!useEngineeringOsCapability(workspaceId)) return null;
   return (
     <li>
       <Link href={ENGINEERING_OS_PATH} onClick={onNavigate} aria-current={pathname === ENGINEERING_OS_PATH ? "page" : pathname === LIBRARY_PATH ? "true" : undefined} className="nav-row flex min-h-8 min-w-0 items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-foreground">

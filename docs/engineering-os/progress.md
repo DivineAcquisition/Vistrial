@@ -322,3 +322,75 @@ heading when the row has gone. Generated types came from that backend. Nothing w
 
 **Next: Phase 06**, only when asked. It is ready to start. Copying anything from Selestial still needs the owner's written
 OK on its licence (`reuse.md`).
+
+## Release of Phases 01 to 05
+
+At the owner's request, PR #366 was merged into `main` on 2026-12-23 and released to production. CI and the preview had
+passed on exactly those commits. The sites answered and no runtime error had been recorded when this was written, about half an hour later. Engineering OS
+stays off there.
+
+## Phase 06: interface foundation and shared agent workspace
+
+**Status: ready**, where Engineering OS is switched on. Production's layout is unchanged. Full record:
+`interface-foundation.md`.
+
+**Added**
+
+- `src/lib/shell/navigation.ts`: one typed list of where everything is
+- `src/components/workspace-shell/`: sidebar, narrow rail, phone drawer, top bar and tokens
+- Addresses for agents, skills, results and transfers under `/app/engineering-os/library`
+- `src/components/engineering-os/library/`: `provider`, `filters`, `item`, `back-link`; one layout for every agent
+- `src/components/engineering-os/present/`: figure, comparison, evidence, timeline, and checked blocks
+- Stories: `/dev/engineering-os/shell` and `/dev/engineering-os/visuals`
+
+**Changed**
+
+- `ProductShell` draws the new shell when the server's switch is on, and the older one, untouched, when it is off
+- The library's queries also give a client's name, an agent's next phase and its own pages. No table, field, permission
+  or approval changed
+
+**What the checks found and fixed**
+
+- An archived agent still offered "Run the example". The server refused it; the button is now offered only when it works.
+- Status words and unchosen tabs were 2.9 and 3.0 to 1. They pass 4.5 now, in this shell.
+- Filter menus filled the page's width, and an agent's state sat under its arrow.
+- A mistyped address for a result was a fault. It is now "Not found."
+
+**Commands and results**
+
+| Command | Result |
+|---|---|
+| `npx vitest run` (in two halves) | 171 files, 1,473 tests, all pass. Before: 167 and 1,444 |
+| `npm run lint` | 0 errors, 11 warnings, as before |
+| `npm run typecheck` | Pass |
+| `npm run build` | Pass |
+| `npm run assert:no-secrets` | Pass, 271 files |
+
+**Checked in a browser**, on real addresses against a backend on this machine only, with an invented sign-in:
+
+| | Result |
+|---|---|
+| Strategist, its last channel plan, and back | Same filters, search, scroll and row |
+| Manager reads what an archive would stop, and leaves | Nothing committed |
+| Reader | Told why; no buttons, reason codes or tool names |
+| Another workspace, a stranger, a mistyped address | "Not found.", nothing shown |
+| Changing workspace | Old content gone at once |
+| 29 links | 28 open with one current place. Settings needs Clerk, which that copy did not have |
+| 390, 768, 1440, and 200% zoom | No sideways scrolling |
+| Keyboard | Skip link first; drawer keeps and returns the focus; Escape closes |
+| A failed query | Says so, and *Try again* brings the list |
+| Subscriptions | 8 open on the library with a panel, none twice |
+| Switch off | The older sidebar, and nothing of the new shell |
+| Console | No errors or hydration warnings |
+
+**Only previewed:** a result made entirely of blocks, in its story.
+
+**Blocked or pending**
+
+- A real sign-in through Clerk on the shared development deployment (`isolation.md`, section 5).
+- Copying from Selestial needs the owner's written word on its licence. Nothing in this phase needed it.
+
+**Rollback:** turn the switch off, or revert the commit.
+
+**Next: Phase 07 can start.** The registry, the permission check, the lifecycle guard and a place to show Director exist and
+are tested. Director has no code yet, and must go through `eligibilityOf` and the ticket checks for every step it hands on.

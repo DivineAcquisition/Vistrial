@@ -1,0 +1,91 @@
+/*
+ * The workspace shell (docs/engineering-os/interface-foundation.md), drawn only where Engineering OS is switched on.
+ * The tokens sit on :root while the shell is on the page, so drawers, menus and dialogs drawn outside it have them too.
+ * Nothing here applies to the older layout or the public site.
+ */
+:root:has([data-workspace-shell]) {
+  --shell-nav: #f8f8fa;
+  --shell-line: #e7e6ec;
+  --shell-ink: #26242e;
+  --shell-quiet: #63606d;
+  --shell-accent: #5b47c4;
+  --shell-select: #ece9fb;
+  --shell-hover: #f0eff4;
+  --shell-nav-width: 14.5rem;
+  --shell-rail-width: 4rem;
+  --shell-bar-height: 3.5rem;
+  --shell-motion: 150ms;
+  --foreground: #33313c;
+  --strong: #1d1b24;
+  --muted-foreground: var(--shell-quiet);
+  --ring: #7e67f2;
+  /* Status words are small text on a tint of themselves, so they are dark enough to reach 4.5 to 1 there. */
+  --warning: #944600;
+  --success: #04694b;
+  --destructive: #b91c1c;
+}
+:root.dark:has([data-workspace-shell]) {
+  --shell-nav: #0e0d14;
+  --shell-line: #24222e;
+  --shell-ink: #e9e8ee;
+  --shell-quiet: #a5a2b0;
+  --shell-accent: #c3b6fe;
+  --shell-select: #262040;
+  --shell-hover: #191722;
+  --foreground: #dddbe4;
+  --strong: #ffffff;
+  --ring: #ae9dfd;
+  --warning: #f0b45c;
+  --success: #52d6a4;
+  --destructive: #f87171;
+}
+@layer base {
+  :root:has([data-workspace-shell]) :is(h1, h2, h3) {
+    font-weight: 600;
+  }
+}
+@layer components {
+  .shell-row {
+    display: flex;
+    min-height: 2.25rem;
+    min-width: 0;
+    align-items: center;
+    gap: 0.625rem;
+    border-radius: 0.5rem;
+    padding: 0.375rem 0.5rem;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    color: var(--shell-ink);
+    transition: background-color var(--shell-motion) ease;
+  }
+  .shell-row > svg {
+    color: var(--shell-quiet);
+  }
+  .shell-row:hover {
+    background-color: var(--shell-hover);
+  }
+  .shell-row[aria-current="page"] {
+    background-color: var(--shell-select);
+    color: var(--shell-accent);
+    font-weight: 500;
+  }
+  .shell-row[aria-current="page"] > svg {
+    color: var(--shell-accent);
+  }
+  .shell-row:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
+  /* A finger needs more room than a pointer. */
+  @media (pointer: coarse) {
+    .shell-row {
+      min-height: 2.75rem;
+    }
+  }
+}
+/* The choices not taken in a switch are at 72% strength elsewhere, which is too faint for this shell. */
+@layer utilities {
+  :root:has([data-workspace-shell]) .text-muted-foreground\/72:not([data-checked], [data-pressed], [aria-current="page"]) {
+    color: var(--muted-foreground);
+  }
+}

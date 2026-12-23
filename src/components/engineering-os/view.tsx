@@ -1,5 +1,4 @@
 import type { FunctionReturnType } from "convex/server";
-import type { ReactNode } from "react";
 
 import { AlertTriangle, Check } from "@/components/icons";
 import { Button } from "@/components/ui/button";
@@ -9,6 +8,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { StatusBadge } from "@/components/ui/status-badge";
 import type { Tone } from "@/components/ui/tone";
 import type { api } from "../../../convex/_generated/api";
+import { Blocks } from "./present/blocks";
+import { capacityBlocks } from "./present/capacity";
 import { RolesPanel, type RoleList } from "./roles";
 
 export type Overview = FunctionReturnType<typeof api.engineeringOs.overview>;
@@ -20,27 +21,15 @@ export type EngineeringOsState =
   | { kind: "unavailable" }
   | { kind: "ready"; data: Overview; /** Null while they load. */ roles: RoleList["roles"] | "failed" | null; saving: string | null; problem: string | null; onReview: (id: Example["id"]) => void };
 
-const REPORT: Record<Example["reports"][number]["status"], { label: string; tone: Tone }> = {
-  received: { label: "Received", tone: "good" },
-  duplicate: { label: "Duplicate", tone: "neutral" },
-  missingDeadline: { label: "Needs a date", tone: "warning" },
-  approvalDenied: { label: "Approval denied", tone: "critical" },
+const REPORT: Record<Example["reports"][number]["status"], { label: string; tone: Tone; next: string | null }> = {
+  received: { label: "Received", tone: "good", next: null },
+  duplicate: { label: "Duplicate", tone: "neutral", next: "Next: choose which copy to keep." },
+  missingDeadline: { label: "Needs a date", tone: "warning", next: "Next: ask the lead for the due date." },
+  approvalDenied: { label: "Approval denied", tone: "critical", next: "Next: change the draft, then ask the manager again." },
 };
 
-const dollars = (cents: number) => (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
-
-function Fact({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="grid content-start gap-1">
-      <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="text-[15px] leading-snug text-foreground">{children}</dd>
-    </div>
-  );
-}
-
 function ExampleCard({ example, canReview, saving, problem, onReview }: { example: Example; canReview: boolean; saving: boolean; problem: string | null; onReview: () => void }) {
-  const { inputs, review } = example;
-  const saved = inputs.hoursNow - inputs.hoursTarget;
+  const { review } = example;
   const headingId = `example-${example.id}`;
   return (
     <Panel as="section" className="grid gap-6 p-5 sm:p-6">
@@ -53,16 +42,9 @@ function ExampleCard({ example, canReview, saving, problem, onReview }: { exampl
 
       <blockquote className="max-w-3xl border-l-2 border-border pl-4 text-[15px] leading-relaxed text-foreground">{example.statement}</blockquote>
 
-      <dl className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        <Fact label="Where the reports come from">{example.sourcePlatform === "unknown" ? "Unknown. The client has not confirmed it." : "Confirmed"}</Fact>
-        <Fact label="Capacity target (estimate)">
-          <span className="text-xl font-semibold text-strong tabular-nums">{dollars(example.capacityTargetCents)}</span> a year
-          <span className="mt-1 block text-sm text-muted-foreground tabular-nums">
-            {inputs.leads} people × {saved} hours × {dollars(inputs.rateCents)} × {inputs.weeksPerYear} weeks
-          </span>
-        </Fact>
-        <Fact label="Savings achieved">Unverified. Nothing has been measured.</Fact>
-      </dl>
+      <p className="text-sm text-foreground">Where the reports come from: {example.sourcePlatform === "unknown" ? "unknown. Next: ask the client which system the reports live in." : "confirmed by the client."}</p>
+
+      <Blocks flush value={capacityBlocks(example.inputs, example.capacityTargetCents)} />
 
       <div className="grid gap-2">
         <h3 className="text-sm font-medium text-strong">Reports in the example</h3>
@@ -72,6 +54,7 @@ function ExampleCard({ example, canReview, saving, problem, onReview }: { exampl
               <span className="grid min-w-0 flex-1 basis-52 gap-0.5">
                 <span className="text-[15px] text-foreground">{report.title}</span>
                 <span className="text-sm text-muted-foreground">{report.note}</span>
+                {REPORT[report.status].next ? <span className="text-sm text-foreground">{REPORT[report.status].next}</span> : null}
               </span>
               <StatusBadge label={REPORT[report.status].label} tone={REPORT[report.status].tone} />
             </li>

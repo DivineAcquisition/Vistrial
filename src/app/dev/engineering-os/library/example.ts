@@ -98,14 +98,18 @@ export const storyPreview: Preview = {
 
 export function storyAgent(): AgentDetail {
   const row = storyLibrary(false).agents.find((item) => item.id === STRATEGIST)!;
-  const work = { skill: "Example channel plan", agent: "Strategist", origin: "seeded" as const, reason: null, keptAsHistory: false, filing: "none" as const, hasOutput: true, status: "done" as const, at: AT };
+  const work = { client: "Meridian Advisory (fictional)", agentId: STRATEGIST, skill: "Example channel plan", agent: "Strategist", origin: "seeded" as const, reason: null, keptAsHistory: false, filing: "none" as const, hasOutput: true, status: "done" as const, at: AT };
   return {
     ...row,
     operator: true,
     limits: "Never publishes or contacts anyone.",
+    needs: "Approved research and an offer.",
+    handsBack: "Reports and strategies with their sources.",
+    plannedFor: null,
+    home: STRATEGIST,
     revision: 0,
     guidance: null,
-    skills: [{ key: `${CHANNEL_SKILL}@1`, slug: CHANNEL_SKILL, name: "Example channel plan", version: 1, owns: true, owner: "Strategist", use: "on", runnable: true }],
+    skills: [{ key: `${CHANNEL_SKILL}@1`, slug: CHANNEL_SKILL, name: "Example channel plan", version: 1, owns: true, owner: "Strategist", use: "on", tools: 0, approval: "none", runnable: true }],
     work: [
       { ...work, id: "w1" as Id<"engineeringOsWork">, version: 1 },
       { ...work, id: "w2" as Id<"engineeringOsWork">, version: null },
@@ -117,6 +121,29 @@ export function storyAgent(): AgentDetail {
       { to: "available", blockers: [] },
       { to: "archived", blockers: ["A share or transfer of it is under way. Finish or cancel that first."] },
     ],
+    events: [],
+  };
+}
+
+/** Advisor: planned, with nothing it can run. `reader`: as someone who may only look. */
+export function storyAdvisor(reader: boolean): AgentDetail {
+  const row = storyLibrary(false).agents.find((item) => item.id === "advisor")!;
+  const role = REGISTRY.roles.find((item) => item.id === "advisor")!;
+  return {
+    ...row,
+    operator: !reader,
+    limits: role.limits,
+    needs: role.needs,
+    handsBack: role.handsBack,
+    plannedFor: role.phase,
+    home: null,
+    revision: 0,
+    guidance: null,
+    skills: REGISTRY.contracts.filter((item) => "roleId" in item.owner && item.owner.roleId === "advisor").map((item) => ({ key: `${item.slug}@1`, slug: item.slug, name: item.name, version: 1, owns: true, owner: "Advisor", use: "notBuilt" as const, tools: 0, approval: item.approval, runnable: false })),
+    work: [],
+    triggers: [],
+    dependents: [],
+    moves: reader ? [] : [{ to: "active", blockers: ["Advisor is planned. Nothing of its own is built to run."] }],
     events: [],
   };
 }

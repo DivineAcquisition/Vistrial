@@ -7,7 +7,9 @@ import { LayoutListIcon, MenuIcon } from "@/components/icons";
 
 import { ThemeToggle } from "@/components/app/theme-toggle";
 import { AskButton, ChatPanelProvider, LiveChatPanel, useChatPanel } from "@/components/chat/side-panel";
+import { useEngineeringOsOn } from "@/components/engineering-os/entry";
 import { JourneySidebar } from "@/components/shell/journey-sidebar";
+import { WorkspaceShellLayout } from "@/components/workspace-shell/workspace-shell";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { agentStateLabel, type RailAgent, type RailDepartment } from "@/lib/shell/rail";
 import { cn } from "@/lib/utils";
@@ -33,11 +35,9 @@ function RightColumn() {
 }
 
 export function ProductShell(props: Parameters<typeof ProductShellInner>[0]) {
-  return (
-    <ChatPanelProvider>
-      <ProductShellInner {...props} />
-    </ChatPanelProvider>
-  );
+  // Decided by the server before anything is drawn, so one layout never flashes before the other.
+  const workspace = useEngineeringOsOn();
+  return <ChatPanelProvider>{workspace ? <WorkspaceShellLayout agents={props.agents}>{props.children}</WorkspaceShellLayout> : <ProductShellInner {...props} />}</ChatPanelProvider>;
 }
 
 function ProductShellInner({

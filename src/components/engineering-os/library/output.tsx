@@ -26,6 +26,12 @@ const LABEL: Record<string, string> = {
   count: "Count",
   evidence: "Evidence",
   words: "In words",
+  business: "Business",
+  channels: "Channels to plan",
+  records: "Records so far",
+  kind: "Kind",
+  qualified: "Qualified",
+  held: "Held",
   received: "Received",
   duplicate: "Duplicates",
   missingDeadline: "Missing a deadline",
@@ -34,6 +40,8 @@ const LABEL: Record<string, string> = {
 const VALUE: Record<string, string> = {
   linkedin: "LinkedIn",
   paidAds: "Paid ads",
+  click: "Click",
+  conversation: "Conversation",
   reply: "Reply",
   bookCall: "Book a call",
   heldQualifiedConversation: "A qualified conversation that was held",
@@ -56,6 +64,7 @@ function show(key: string, value: unknown): string {
     return value.length
       ? value.map((item) => VALUE[String(item)] ?? String(item)).join(", ")
       : "None";
+  if (typeof value === "boolean") return value ? "Yes" : "No";
   if (typeof value === "number" && key.endsWith("Cents"))
     return (value / 100).toLocaleString("en-US", {
       style: "currency",
@@ -86,6 +95,8 @@ export function OutputFields({
   return (
     <dl className="grid gap-3">
       {Object.entries(value)
+        // An id is for the system, not for reading.
+        .filter(([key]) => key !== "id" && key !== "clientId")
         .sort(([a], [b]) => place(a) - place(b))
         .map(([key, inner]) => {
           const here = path ? `${path}.${key}` : key;
@@ -94,18 +105,19 @@ export function OutputFields({
             Array.isArray(inner) &&
             inner.some((item) => item && typeof item === "object")
           ) {
-            return inner.map((item, index) => (
-              <div
-                key={`${here}.${index}`}
-                className="rounded-lg border border-border p-3"
-              >
-                <OutputFields
-                  value={item}
-                  differences={differences}
-                  path={`${here}.${index}`}
-                />
+            // Side by side where there is room, so two plans can be read against each other.
+            return (
+              <div key={here} className="@container">
+                <dt className="sr-only">{label}</dt>
+                <dd className="grid gap-3 @2xl:grid-cols-2">
+                  {inner.map((item, index) => (
+                    <div key={index} className="rounded-lg border border-border p-4">
+                      <OutputFields value={item} differences={differences} path={`${here}.${index}`} />
+                    </div>
+                  ))}
+                </dd>
               </div>
-            ));
+            );
           }
           if (inner && typeof inner === "object" && !Array.isArray(inner)) {
             return (

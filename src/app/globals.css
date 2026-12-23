@@ -3,6 +3,7 @@
 @import "shadcn/tailwind.css";
 @import "tw-shimmer";
 @import "../components/agent-elements/agent-ui.css";
+@import "../components/workspace-shell/shell.css";
 @plugin "@tailwindcss/typography";
 
 /*

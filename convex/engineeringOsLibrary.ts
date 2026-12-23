@@ -53,9 +53,11 @@ async function events(ctx: Ctx, about: (row: Doc<"engineeringOsEvents">) => bool
   return Promise.all(rows.filter(about).slice(0, 50).map((row) => eventView(ctx, row)));
 }
 
-/** A piece of work, without what it was given or made. Its result is opened on its own (`output`). */
-const workView = (row: Doc<"engineeringOsWork">, operator: boolean) => ({
+/** A piece of work, without what it was given or made. Its result is opened on its own (`output`). `client` is the name of whose it is. */
+const workView = (row: Doc<"engineeringOsWork">, operator: boolean, client: string) => ({
   id: row._id,
+  client,
+  agentId: row.roleId,
   agent: nameOf(row.roleId),
   skill: REGISTRY.contracts.find((contract) => contract.slug === row.skillSlug)?.name ?? row.skillSlug,
   /** Null when it was never recorded. It is not guessed. */
@@ -69,7 +71,16 @@ const workView = (row: Doc<"engineeringOsWork">, operator: boolean) => ({
   at: row.finishedAt ?? row.createdAt,
 });
 
+/** Every record here belongs to the workspace's one client, whom `enter` has checked the caller may see. */
+const clientName = async (ctx: Ctx, clientId: Id<"clients">) => (await ctx.db.get(clientId))?.name ?? "A former client";
+
 const everyone = (): readonly RoleDefinition[] => [...REGISTRY.roles, ...REGISTRY.testDoubles];
+
+/** Whether this agent could run this version here at this moment, leaving aside who asks. */
+async function runsNow(ctx: Ctx, role: RoleDefinition, contract: SkillContract) {
+  const binding = await bindingFor(ctx, ctx.workspaceId, REGISTRY, role.id, contract);
+  return binding !== null && (await standingOf(ctx, ctx.workspaceId, role, binding, contract)) === null;
+}
 
 async function agentRow(ctx: Ctx, role: RoleDefinition) {
   const standing = await stateOf(ctx, ctx.workspaceId, subject("agent", role.id));
@@ -79,8 +90,7 @@ async function agentRow(ctx: Ctx, role: RoleDefinition) {
   let runnable = 0;
   for (const grant of grants) {
     const contract = findContract(REGISTRY, grant.skillSlug, grant.version);
-    const binding = contract.ok ? await bindingFor(ctx, ctx.workspaceId, REGISTRY, role.id, contract.found) : null;
-    if (contract.ok && binding && (await standingOf(ctx, ctx.workspaceId, role, binding, contract.found)) === null) runnable += 1;
+    if (contract.ok && (await runsNow(ctx, role, contract.found))) runnable += 1;
   }
   let owned = 0;
   for (const contract of REGISTRY.contracts) if ((await ownerOf(ctx, ctx.workspaceId, contract)).roleId === role.id) owned += 1;
@@ -183,19 +193,28 @@ export const agent = workspaceQuery({
         owns: owner.roleId === what.key,
         owner: nameOf(owner.roleId),
         use: use ? (use.on ? ("on" as const) : ("off" as const)) : proposed ? ("proposed" as const) : contract.handler.kind === "none" ? ("notBuilt" as const) : ("product" as const),
-        /** There is an example of it to run here. */
-        runnable: Boolean(use?.on) && exampleInput(contract, access.fixture.clientId) !== null,
+        tools: contract.tools.length,
+        approval: contract.approval,
+        /** There is an example of it, and nothing about the agent or the skill stops it now. */
+        runnable: Boolean(use?.on) && exampleInput(contract, access.fixture.clientId) !== null && (await runsNow(ctx, what.role, contract)),
       });
     }
     const triggers = await triggersOf(ctx, ctx.workspaceId, what);
+    const client = await clientName(ctx, access.fixture.clientId);
     return {
       ...row,
       operator,
+      needs: what.role.needs,
+      handsBack: what.role.handsBack,
+      /** The phase that builds it, for one with nothing of its own to run. */
+      plannedFor: row.readiness === "product" || row.double ? null : what.role.phase,
+      /** Its own pages in the product, when it has them. */
+      home: row.readiness === "product" ? (what.role.agentSlug ?? null) : null,
       limits: what.role.limits,
       revision: standing.revision,
       guidance: standing.guidance,
       skills,
-      work: work.map((item) => workView(item, operator)),
+      work: work.map((item) => workView(item, operator, client)),
       triggers: triggers.map((item) => ({ id: item._id, name: item.name, state: item.state, reason: operator ? (item.pausedReason ?? null) : null, nextAt: item.nextAt })),
       /** Who else relies on what it owns. */
       dependents: (await previewChange(ctx, ctx.workspaceId, what, "archived")).consumers.map((item) => ({ name: item.name, skill: item.skill })),
@@ -216,6 +235,7 @@ export const skill = workspaceQuery({
     const standing = await stateOf(ctx, ctx.workspaceId, what);
     const work = await ctx.db.query("engineeringOsWork").withIndex("by_skill", (q) => q.eq("workspaceId", ctx.workspaceId).eq("skillSlug", contract.slug)).order("desc").take(50);
     const owner = await ownerOf(ctx, ctx.workspaceId, contract);
+    const client = await clientName(ctx, access.fixture.clientId);
     const targets = [];
     if (operator) {
       for (const role of everyone()) {
@@ -234,7 +254,7 @@ export const skill = workspaceQuery({
       toolNames: operator ? contract.tools : [],
       uses: (await consumersOf(ctx, ctx.workspaceId, contract)).map((row) => ({ roleId: row.roleId, name: row.name, on: row.on, owner: row.owner })),
       builtIn: contract.handler.kind === "none" ? contract.handler.phase : null,
-      work: work.map((item) => workView(item, operator)),
+      work: work.map((item) => workView(item, operator, client)),
       neverMoved: NEVER_MOVED,
       targets,
       moves: operator ? await moves(ctx, what, standing.state) : [],
@@ -255,20 +275,23 @@ export const preview = workspaceQuery({
 
 /** The result of one finished piece of work, as it was made, under the agent that made it. Read-only, and checked now. */
 export const output = workspaceQuery({
-  args: { workId: v.id("engineeringOsWork") },
+  // Text, not an id: it comes from an address, and one that was mistyped is "Not found.", not a fault.
+  args: { workId: v.string() },
   handler: async (ctx, args) => {
     const access = await enter(ctx, "read");
-    const row = await ctx.db.get(args.workId);
+    const id = ctx.db.normalizeId("engineeringOsWork", args.workId);
+    const row = id ? await ctx.db.get(id) : null;
     if (!row || row.workspaceId !== ctx.workspaceId) notFound();
-    return { ...workView(row, access.operator), output: row.output ? (JSON.parse(row.output) as unknown) : null };
+    return { ...workView(row, access.operator, await clientName(ctx, access.fixture.clientId)), output: row.output ? (JSON.parse(row.output) as unknown) : null };
   },
 });
 
 export const transfer = workspaceQuery({
-  args: { transferId: v.id("engineeringOsTransfers") },
+  args: { transferId: v.string() },
   handler: async (ctx, args) => {
     const access = await enter(ctx, "read");
-    const row = await ctx.db.get(args.transferId);
+    const id = ctx.db.normalizeId("engineeringOsTransfers", args.transferId);
+    const row = id ? await ctx.db.get(id) : null;
     if (!row || row.workspaceId !== ctx.workspaceId) notFound();
     const operator = access.operator && ctx.role !== "viewer";
     const contract = findContract(REGISTRY, row.skillSlug, row.version);

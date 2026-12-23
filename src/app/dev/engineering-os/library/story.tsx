@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 
-import { LibraryView, type Filter, type LibraryState, type Shown } from "@/components/engineering-os/library/lists";
-import { AgentPanel, ChangeReview } from "@/components/engineering-os/library/panels";
+import { readFilters, type Filters } from "@/components/engineering-os/library/filters";
+import { LibraryStatus, LibraryView } from "@/components/engineering-os/library/lists";
+import { AgentPanel, ChangeReview, ItemHeader } from "@/components/engineering-os/library/panels";
 import { TransferView } from "@/components/engineering-os/library/transfer";
 import type { AgentDetail, Library, Preview, TransferDetail } from "@/components/engineering-os/library/words";
 import { StoryTheme } from "../../story-theme";
@@ -13,25 +14,27 @@ const accept = async () => null;
 
 /** The library's screens with invented data. Nothing on this page reaches a server. */
 export function LibraryStory({ state, theme, library, transfer, preview, agent }: { state: string; theme: string; library: Library; transfer: TransferDetail | null; preview: Preview; agent: AgentDetail }) {
-  const [shown, setShown] = useState<Shown>(state === "skills" ? "skills" : "agents");
-  const [filter, setFilter] = useState<Filter>(state === "archived" || state === "empty" ? "archived" : "inUse");
+  const [filters, setFilters] = useState<Filters>(() => ({ ...readFilters(new URLSearchParams()), view: state === "skills" ? "skills" : "agents", archived: state === "archived" || state === "empty" }));
   const [search, setSearch] = useState(state === "noResults" ? "nothing like this" : "");
-  const list: LibraryState = state === "loading" || state === "denied" || state === "unavailable" ? { kind: state } : { kind: "ready", data: library, shown, filter, search, onShown: setShown, onFilter: setFilter, onSearch: setSearch, onOpen: nothing };
   return (
-    <div className="min-h-dvh bg-background px-4 py-6 text-foreground md:px-8">
+    <div data-workspace-shell className="min-h-dvh bg-background px-4 py-6 text-foreground md:px-8">
       <StoryTheme theme={theme} />
       {transfer ? (
-        <TransferView data={transfer} comparing={false} problem={null} onCompare={nothing} onApprove={accept} onCancel={accept} onReverse={accept} onBack={nothing} />
+        <TransferView data={transfer} comparing={false} problem={null} backHref="#" onCompare={nothing} onApprove={accept} onCancel={accept} onReverse={accept} />
       ) : state === "review" ? (
         <div className="mx-auto max-w-xl">
           <ChangeReview preview={preview} onDecide={accept} onBack={nothing} />
         </div>
-      ) : state === "agent" ? (
-        <div className="mx-auto max-w-xl">
-          <AgentPanel data={agent} onStep={nothing} onRun={nothing} />
+      ) : state === "agent" || state === "advisor" || state === "advisorReader" ? (
+        <div className="mx-auto grid max-w-6xl gap-6">
+          <h1 className="text-2xl text-strong">{agent.name}</h1>
+          <ItemHeader data={agent} />
+          <AgentPanel page data={agent} onStep={nothing} onRun={nothing} />
         </div>
+      ) : state === "loading" || state === "denied" || state === "unavailable" || state === "failed" ? (
+        <LibraryStatus kind={state} onRetry={nothing} />
       ) : (
-        <LibraryView state={list} />
+        <LibraryView data={library} filters={filters} search={search} onFilters={setFilters} onSearch={setSearch} />
       )}
     </div>
   );

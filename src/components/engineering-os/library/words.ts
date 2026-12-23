@@ -51,6 +51,9 @@ export const TESTS: Record<SkillRow["tests"], Badge> = {
 };
 export const APPROVAL: Record<SkillRow["approval"], string> = { none: "None", beforeUse: "A person approves the result before it is used", beforeRun: "A person approves the exact request first" };
 
+/** The same, short enough to sit beside a skill in a list. */
+export const APPROVAL_SHORT: Record<SkillRow["approval"], string | null> = { none: null, beforeUse: "A person approves each result", beforeRun: "A person approves each request" };
+
 const REASON: Record<string, string> = {
   agent_archived: "The agent was archived",
   agent_deprecated: "The agent is no longer used",

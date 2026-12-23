@@ -131,6 +131,7 @@ function nextFor(data: AgentDetail): string {
   if (data.state === "archived") return data.operator ? "It is archived, so it starts nothing new. Restore it from Controls." : "It is archived, so it starts nothing new. Its results stay here.";
   if (data.state === "deprecated") return `It is not for new use.${data.guidance ? ` Use instead: ${data.guidance}` : ""}`;
   if (data.reviewPending) return data.operator ? "It was restored and needs a review before it can be active again." : "It was restored and waits for a review.";
+  if (data.simulates) return "It prepares discovery calls, as a simulation. Nothing of it runs for real, and it is switched on nowhere.";
   if (data.plannedFor && data.readiness === "none") return `Nothing of its own is built yet. It is planned for phase ${data.plannedFor}. When it is, it will need: ${data.needs.replace(/^./, (letter) => letter.toLowerCase())}`;
   if (data.runnable) return data.operator ? "It can run its example in this workspace." : "Its example can be run here by an operator.";
   return data.home ? "Its real work happens in your own organizations. Nothing runs here." : "It is allowed nothing here.";
@@ -140,7 +141,7 @@ function nextFor(data: AgentDetail): string {
  * Any agent, from what the registry and this workspace hold about it. One layout for all of them: what differs is the
  * data. `page` is the full page; without it, the same things in the side panel.
  */
-export function AgentPanel({ data, page = false, onStep, onRun }: { data: AgentDetail; page?: boolean; onStep: (step: Step) => void; onRun: (skillSlug: string, version: number) => void }) {
+export function AgentPanel({ data, page = false, lead, onStep, onRun }: { data: AgentDetail; page?: boolean; /** What this agent alone has, first. */ lead?: ReactNode; onStep: (step: Step) => void; onRun: (skillSlug: string, version: number) => void }) {
   const open = data.work.filter((row) => row.status === "queued" || row.status === "running");
   const past = data.work.filter((row) => !open.includes(row));
   const last = past.find((row) => row.hasOutput);
@@ -171,6 +172,7 @@ export function AgentPanel({ data, page = false, onStep, onRun }: { data: AgentD
       page={page}
       main={
         <>
+          {lead}
           <Block title={open.length ? "Working on" : "Latest result"}>
             {open.length ? (
               <WorkList work={open} />

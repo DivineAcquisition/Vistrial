@@ -87,7 +87,8 @@ export const enter = staffMutation({
 export const engineeringOsDesk = staffQuery({
   args: {},
   handler: async (ctx) => {
-    if (!backendEnvironment().ok) notFound();
+    // Support staff help customers with their accounts. This is not part of that.
+    if (!backendEnvironment().ok || ctx.staff.role !== "platform_admin") notFound();
     const userId = ctx.identity.subject;
     const memberships = await ctx.db
       .query("members")

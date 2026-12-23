@@ -8,11 +8,11 @@ function Shown() {
   const { workspace, choose } = useLayoutChoice();
   return `${workspace ? "new" : "older"}${choose ? ", may change" : ""}`;
 }
-const draw = (team: boolean | undefined, { os = false, stored = null as string | null, host = "localhost:3000" } = {}, what = <Shown />) => {
+const draw = (team: boolean | undefined, { os = false, stored = null as string | null, host = "localhost:3000", admin = true } = {}, what = <Shown />) => {
   vi.stubGlobal("window", { location: { host }, localStorage: { getItem: () => stored, setItem: () => undefined, removeItem: () => undefined } });
   return renderToStaticMarkup(
     <EngineeringOsProvider on={os}>
-      <LayoutChoiceProvider team={team}>
+      <LayoutChoiceProvider team={team} engineeringOs={admin}>
         {what}
       </LayoutChoiceProvider>
     </EngineeringOsProvider>,
@@ -41,6 +41,8 @@ describe("which layout a person gets", () => {
     expect(draw(false, { os: true }, link)).toBe("");
     expect(draw(false, { os: true, stored: "new" }, link)).toBe("");
     expect(draw(true, { os: false }, link)).toBe("");
+    // Support staff are on the team too.
+    expect(draw(true, { os: true, admin: false }, link)).toBe("");
   });
 
   it("is the older one outside any provider", () => {

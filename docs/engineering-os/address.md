@@ -12,7 +12,7 @@ customer app before (`/app/engineering-os`); those addresses are gone, and never
 ## Getting in
 
 1. Sign in. `src/proxy.ts` already asks for that on everything under `/admin`.
-2. On the team, with a second factor on this session: `staffQuery`, as for the rest of the admin desk.
+2. A Platform Admin, with a second factor on this session.
 3. `staff.engineeringOsDesk` lists the workspaces the person could work in. Only synthetic ones, and only where the rules
    in `isolation.md` hold for everything except an open grant.
 4. If the workspace is not open yet, the page asks for a reason and a length of time. `staff.openEngineeringOs` makes the
@@ -21,14 +21,14 @@ customer app before (`/app/engineering-os`); those addresses are gone, and never
 Every page's own queries check all of it again. Anyone refused reads "Not found." and how to use another account.
 
 **Off, which is every production server today:** each page is a missing page, the app has no link to it, and the admin
-desk tells the team that it is switched off there.
+desk tells a Platform Admin that it is switched off there.
 
 ## Later: who sees what inside admin
 
-Support staff (`service_team`, "Vistrial support" to customers) and Platform Admins both open `/admin`. In Engineering OS,
-support staff can read an example they have been added to and opened. Before real client work goes in, or support staff are
-hired, decide whether support should see it at all, and whether delivery people need a role of their own. Nothing here
-decides that.
+**Engineering OS is for Platform Admins only** (the owner's decision, 2026-12-23): it is Divine Acquisition's own. Support
+staff (`service_team`, "Vistrial support" to customers) help with user accounts. They keep the admin desk, and get
+"Not found." for everything in Engineering OS, whatever else they were given. If delivery people join who should not run the
+platform, they will need a role of their own.
 
 ## Code
 

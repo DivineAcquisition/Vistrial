@@ -17,14 +17,13 @@ export function EngineeringOsProvider({ on, children }: { on: boolean; children:
 }
 
 /**
- * The way from the app to Engineering OS on admin.vistrial.io, in either sidebar. Only for the Vistrial team, and only
- * where Engineering OS is on: customers and production get nothing. The page checks for itself who is asking.
+ * The way from the app to Engineering OS on admin.vistrial.io, in either sidebar. Only for Platform Admins, and only
+ * where Engineering OS is on: customers, support staff and production get nothing. The page checks for itself who is asking.
  */
 export function EngineeringOsLink({ className, onNavigate, listItem = false }: { className?: string; onNavigate?: () => void; listItem?: boolean }) {
   const on = useContext(OnContext);
-  const { choose } = useLayoutChoice();
-  // Only the team has a layout to choose.
-  if (!on || !choose) return null;
+  const { engineeringOs } = useLayoutChoice();
+  if (!on || !engineeringOs) return null;
   const href = productLink("admin", ENGINEERING_OS_PATH, typeof window === "undefined" ? null : window.location.host);
   const link = (
     <Link href={href} onClick={onNavigate} className={cn("flex items-center", className)}>

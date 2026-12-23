@@ -83,7 +83,7 @@ function StaffPanel({ engineeringOs }: { engineeringOs: boolean }) {
   // Refused callers never get this far: the query throws and the boundary above says "Not found."
   return (
     <div className="grid gap-6">
-      {grants ? <EngineeringOsCard on={engineeringOs} /> : null}
+      {platform?.platformAdmin ? <EngineeringOsCard on={engineeringOs} /> : null}
       <form
         className="grid gap-3"
         onSubmit={(event) => {

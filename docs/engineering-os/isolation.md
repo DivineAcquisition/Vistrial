@@ -18,7 +18,7 @@ Every row must hold, on every call. Anyone refused sees only "Not found."
 | 3 | `ENGINEERING_OS_DEPLOYMENT` is this deployment's own address | Convex setting, compared with row 1 | `pair_mismatch` |
 | 4 | The workspace carries the seed's marker, at this version, and is not archived | `workspaces.synthetic` | `workspace_not_synthetic`, `fixture_version`, `workspace_archived` |
 | 5 | The person is an active member, and active on its account | `members`, `accountMembers` | `not_a_member`, `not_on_account` |
-| 6 | The person is enrolled staff, with a second factor on this session | `staff`, the session | `not_staff` |
+| 6 | The person is a Platform Admin, with a second factor on this session. Support staff are not let in | `staff`, the session | `not_staff` |
 | 7 | The person has an open staff grant for this workspace: logged, with a reason, 1 to 72 hours | `staffAccessGrants` | `no_open_grant` |
 | 8 | The record is in this workspace, for a client they are assigned to | The client guard | `record_not_here`, `client_not_visible` |
 | 9 | To **change** the example: staff role `platform_admin` | `staff.role` | `not_an_operator` |
@@ -81,12 +81,12 @@ npx convex run engineeringOsFixtures:reset   '{"target":"<target>","fixture":"me
 |---|---|---|
 | For | The page | The isolation check. Nobody can sign in to it |
 | Records, operator only | 8 | 8 |
-| Records, operator and reader | 11 | 8 |
+| Records, operator and reader | 29 | 20 |
 
 - `reader` is optional. Both people must already belong to an ordinary organization on that deployment.
 - **Seeding twice** changes nothing and answers `unchanged`.
-- **Reset only previews.** It lists each record and gives a confirmation such as `remove 18 meridian records`. Run it
-  again with `"confirm":"remove 18 meridian records"` to remove exactly those. A second time removes 0.
+- **Reset only previews.** It lists each record and gives a confirmation such as `remove 29 meridian records`. Run it
+  again with `"confirm":"remove 29 meridian records"` to remove exactly those. A second time removes 0.
 - **Reset refuses** when a record moved, is missing or was added by someone, or when the marker does not match. It
   never goes by name.
 - **Kept on purpose:** the audit log, staff grants, and when people last visited. The preview lists them.

@@ -5,6 +5,7 @@ import { assetStatus } from "./lib/assetStatus";
 import { briefView } from "./lib/dealmaker/briefView";
 import { proposalView } from "./lib/dealmaker/proposalView";
 import { reviewView } from "./lib/dealmaker/reviewView";
+import { attemptState, planFields, runControl, runStep, sourceFields } from "./lib/engineeringOs/director/shapes";
 import { workTicketValidator } from "./lib/engineeringOs/tickets";
 import { engagementValidator, fixtureKeyValidator } from "./lib/engineeringOs/fixtures";
 import { factSourceType, factStatus, feedbackKind } from "./lib/factShapes";
@@ -327,6 +328,59 @@ export default defineSchema({
   })
     .index("by_workspace", ["workspaceId", "at"])
     .index("by_operation", ["workspaceId", "actor", "operationId"]),
+
+  /** What a synthetic client said and sent, one row per revision. A change adds a row; none is ever edited. */
+  engineeringOsSources: defineTable({ workspaceId: v.id("workspaces"), clientId: v.id("clients"), fixtureId: v.id("engineeringOsFixtures"), ...sourceFields, createdAt: v.number() }).index("by_key", ["workspaceId", "clientId", "key", "revision"]),
+
+  /** One revision of a plan Director proposed. Never edited, and it starts nothing: a run is the decision to. */
+  engineeringOsPlans: defineTable({ workspaceId: v.id("workspaces"), clientId: v.id("clients"), fixtureId: v.id("engineeringOsFixtures"), ...planFields, createdAt: v.number() })
+    .index("by_workspace", ["workspaceId", "createdAt"])
+    .index("by_plan", ["workspaceId", "planId", "revision"]),
+
+  /**
+   * A person's decision to try one plan revision, at most once, and where each step stands. Steps and units are in this one
+   * row, so two workers can never both take a step or the last unit (docs/engineering-os/director.md).
+   */
+  engineeringOsRuns: defineTable({
+    workspaceId: v.id("workspaces"),
+    clientId: v.id("clients"),
+    plan: v.id("engineeringOsPlans"),
+    planDigest: v.string(),
+    /** Whose permission it runs under, and the access it was given. A resume takes both over. */
+    actor: v.string(),
+    grantId: v.id("staffAccessGrants"),
+    control: runControl,
+    /** Why it was paused, when a person did not do it. */
+    pausedReason: v.optional(v.string()),
+    steps: v.array(runStep),
+    /** Units held by attempts now running, and units spent. */
+    reserved: v.number(),
+    charged: v.number(),
+    /** The one attempt that made the brief. Set once. */
+    brief: v.optional(v.id("engineeringOsAttempts")),
+    startedBy: v.string(),
+    startedAt: v.number(),
+    changedAt: v.number(),
+  }).index("by_plan", ["workspaceId", "plan"]),
+
+  /** Every try at every step: who held it, until when, what it cost and what it made. */
+  engineeringOsAttempts: defineTable({
+    workspaceId: v.id("workspaces"),
+    clientId: v.id("clients"),
+    run: v.id("engineeringOsRuns"),
+    step: v.string(),
+    number: v.number(),
+    state: attemptState,
+    startedAt: v.number(),
+    /** After this it may no longer hand anything in. */
+    expiresAt: v.number(),
+    finishedAt: v.optional(v.number()),
+    cap: v.number(),
+    charged: v.optional(v.number()),
+    /** A safe code. Never what a source said. */
+    code: v.optional(v.string()),
+    output: v.optional(v.string()),
+  }).index("by_run", ["workspaceId", "run", "step", "number"]),
 
   /** A Member or Viewer may see this client. Owners and Admins see every client and need no row. */
   clientAssignments: defineTable({

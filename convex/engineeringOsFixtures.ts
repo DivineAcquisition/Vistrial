@@ -19,6 +19,7 @@ import { backendEnvironment } from "./lib/engineeringOs/environment";
 import { FIXTURES, FIXTURE_KEYS, FIXTURE_VERSION, HARBORLINE_PERSON, fixtureKeyValidator, type FixtureKey } from "./lib/engineeringOs/fixtures";
 import { ACCOUNTING_BRIEF, CHANNEL_SKILL, planChannels } from "./lib/engineeringOs/channelPlan";
 import { EXAMPLE_SKILL } from "./lib/engineeringOs/contracts";
+import { WORKERS } from "./lib/engineeringOs/director/simulation";
 import { SEEDED_GRANTS } from "./lib/engineeringOs/registry";
 import { GROWTH_ARCHITECT } from "./catalog";
 import { userError } from "./lib/errors";
@@ -122,6 +123,9 @@ async function plant(ctx: MutationCtx, key: FixtureKey, people: Person[]) {
   for (const binding of SEEDED_GRANTS) {
     await add("engineeringOsGrants", await ctx.db.insert("engineeringOsGrants", { workspaceId, roleId: binding.roleId, skillSlug: binding.skillSlug, version: binding.version, state: "enabled", changedBy: "engineeringOs", changedAt: now }));
   }
+  // What Director may read, and which role each of its pretend workers stands in for.
+  for (const source of fixture.sources) await add("engineeringOsSources", await ctx.db.insert("engineeringOsSources", { workspaceId, clientId, fixtureId: id, ...source, revision: 1, createdAt: now }));
+  for (const { roleId, contract } of WORKERS) await add("engineeringOsGrants", await ctx.db.insert("engineeringOsGrants", { workspaceId, roleId, skillSlug: contract.slug, version: contract.version, state: "enabled", changedBy: "engineeringOs", changedAt: now }));
   await plantLibrary(ctx, add, { workspaceId, clientId, fixtureId: id }, people[0].userId, now);
   await ctx.db.patch(id, { manifest });
   return { fixture: key, workspaceId, records: manifest.length };

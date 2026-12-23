@@ -65,7 +65,7 @@ export const MAX_PAYLOAD = 20_000;
  * What the agent's or skill's own state says, for work in a synthetic workspace. All work here is a simulation, so
  * "experimental" may run as well as "active". In the product only "active" runs (lib/agentLifecycle.ts).
  */
-async function lifecycleReason(ctx: Ctx, workspaceId: Id<"workspaces">, roleId: string, contract: SkillContract): Promise<StandingReason | null> {
+export async function lifecycleReason(ctx: Ctx, workspaceId: Id<"workspaces">, roleId: string, contract: Pick<SkillContract, "slug" | "version">): Promise<StandingReason | null> {
   const subjects: [LifecycleKind, string][] = [["agent", roleId], ["skill", skillKey(contract.slug, contract.version)]];
   for (const [kind, key] of subjects) {
     const state = (await lifecycleRow(ctx, workspaceId, kind, key))?.state;

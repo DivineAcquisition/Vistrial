@@ -162,7 +162,7 @@ describe("the flag and the environment", () => {
     for (const target of [LOCAL, PRODUCTION, DEV_DEPLOYMENT_URL]) {
       expect(await message(w.t.mutation(internal.engineeringOsFixtures.seed, { target, operator: "dana" }))).toMatch(/^Refused/);
       expect(await message(w.t.query(internal.engineeringOsFixtures.inspect, { target }))).toMatch(/^Refused/);
-      expect(await message(w.t.mutation(internal.engineeringOsFixtures.reset, { target, fixture: "meridian", confirm: "remove 18 meridian records" }))).toMatch(/^Refused/);
+      expect(await message(w.t.mutation(internal.engineeringOsFixtures.reset, { target, fixture: "meridian", confirm: "remove 29 meridian records" }))).toMatch(/^Refused/);
     }
     expect(await everything(w.t)).toEqual(before);
   });
@@ -228,7 +228,7 @@ describe("the desk at admin.vistrial.io/admin/os", () => {
 });
 
 describe("who may open it", () => {
-  it("shows the operator and the reader the example, and only the operator may change it", async () => {
+  it("shows a Platform Admin the example, and support staff nothing at all, whatever they were given", async () => {
     const w = await world();
     const seen = await w.dana.query(api.engineeringOs.overview, { workspaceId: w.meridian });
     expect(seen).toMatchObject({ canReview: true, accessEndsAt: (await w.t.run((ctx) => ctx.db.get(w.danaGrant)))!.expiresAt });
@@ -238,11 +238,15 @@ describe("who may open it", () => {
     // What the seed wrote and who by stay on the server.
     expect(Object.keys(seen.examples[0])).not.toEqual(expect.arrayContaining(["manifest"]));
 
-    const read = await w.rio.query(api.engineeringOs.overview, { workspaceId: w.meridian });
-    expect(read.canReview).toBe(false);
-    expect(read.examples).toEqual(seen.examples);
+    // Rio is on support, with membership, the account, the client and an open grant.
+    expect(await message(w.rio.query(api.engineeringOs.overview, { workspaceId: w.meridian }))).toBe(NOT_FOUND);
+    expect(await message(w.rio.query(api.staff.engineeringOsDesk, {}))).toBe(NOT_FOUND);
+    expect(await message(w.rio.mutation(api.staff.openEngineeringOs, { workspaceId: w.meridian, reason: "Having a look", hours: 4 }))).toBe(NOT_FOUND);
+    expect(await w.rio.query(api.engineeringOs.capability, { workspaceId: w.meridian })).toEqual({ available: false });
+    // What support is for still works.
+    expect(await w.rio.query(api.staff.listMine, {})).toHaveLength(1);
     expect(await message(w.rio.mutation(api.engineeringOs.markReviewed, { workspaceId: w.meridian, fixtureId: w.example }))).toBe(NOT_FOUND);
-    expect(await why(w, "rio", "review")).toBe("not_an_operator");
+    for (const action of ["read", "review"] as const) expect(await why(w, "rio", action)).toBe("not_staff");
   });
 
   it("refuses everyone else, with one plain answer outside and an exact reason inside", async () => {
@@ -335,7 +339,6 @@ describe("the one change", () => {
     expect(await w.dana.mutation(api.engineeringOs.markReviewed, { workspaceId: w.meridian, fixtureId: w.example })).toEqual({ changed: false });
     const again = await w.dana.query(api.engineeringOs.overview, { workspaceId: w.meridian });
     expect(again.examples[0].review).toEqual({ at, by: "dana", you: true });
-    expect((await w.rio.query(api.engineeringOs.overview, { workspaceId: w.meridian })).examples[0].review).toEqual({ at, by: "dana", you: false });
     const after = await everything(w.t);
     // One row changed, one audit row, nothing scheduled and no other table touched.
     expect(Object.keys(after).filter((table) => JSON.stringify(after[table]) !== JSON.stringify(before[table])).sort()).toEqual(["auditLog", "engineeringOsFixtures"]);
@@ -357,7 +360,7 @@ describe("background work, checked when queued and again when run", () => {
   it("runs when nothing changed, and only an operator can queue it", async () => {
     const w = await world();
     expect(await run(w, await ticketFor(w))).toEqual({ run: true });
-    expect(await queue(w, "rio")).toEqual({ ok: false, reason: "not_an_operator" });
+    expect(await queue(w, "rio")).toEqual({ ok: false, reason: "not_staff" });
   });
 
   it("does not run once the switch, grant, membership, client or workspace changed, and changes nothing", async () => {
@@ -366,7 +369,7 @@ describe("background work, checked when queued and again when run", () => {
       ["not_development", () => switchOn(PRODUCTION)],
       ["no_open_grant", (w) => w.t.run((ctx) => ctx.db.patch(w.danaGrant, { revokedAt: Date.now() }))],
       ["grant_replaced", async (w) => { await w.t.run((ctx) => ctx.db.patch(w.danaGrant, { revokedAt: Date.now() })); await grant(w.t, "dana", w.meridian); }],
-      ["not_an_operator", (w) => w.t.run(async (ctx) => ctx.db.patch((await ctx.db.query("staff").withIndex("by_user", (q) => q.eq("userId", "dana")).unique())!._id, { role: "service_team" }))],
+      ["not_staff", (w) => w.t.run(async (ctx) => ctx.db.patch((await ctx.db.query("staff").withIndex("by_user", (q) => q.eq("userId", "dana")).unique())!._id, { role: "service_team" }))],
       ["not_a_member", (w) => w.t.run(async (ctx) => ctx.db.patch((await ctx.db.query("members").withIndex("by_workspace_user", (q) => q.eq("workspaceId", w.meridian).eq("userId", "dana")).unique())!._id, { active: false }))],
       ["client_not_visible", (w) => w.t.run(async (ctx) => { for (const row of await ctx.db.query("clientAssignments").withIndex("by_workspace_member", (q) => q.eq("workspaceId", w.meridian)).collect()) await ctx.db.delete(row._id); })],
       ["workspace_archived", (w) => w.t.run((ctx) => ctx.db.patch(w.meridian, { status: "archived" }))],
@@ -391,7 +394,7 @@ describe("background work, checked when queued and again when run", () => {
     await w.dana.mutation(api.platform.setHalt, { halted: true });
     expect(await queue(w)).toEqual({ ok: false, reason: "platform_halted" });
     expect(await w.dana.mutation(api.engineeringOs.markReviewed, { workspaceId: w.meridian, fixtureId: w.example })).toEqual({ changed: true });
-    expect(await w.dana.query(api.platform.get, {})).toEqual({ halted: true });
+    expect(await w.dana.query(api.platform.get, {})).toEqual({ halted: true, platformAdmin: true });
   });
 });
 
@@ -402,11 +405,11 @@ describe("seeding and resetting", () => {
 
   it("seeds the same counts however often it is run", async () => {
     const w = await world();
-    expect(w.seeded).toMatchObject({ state: "seeded", fixtures: [{ fixture: "meridian", records: 18 }, { fixture: "harborline", records: 15 }] });
+    expect(w.seeded).toMatchObject({ state: "seeded", fixtures: [{ fixture: "meridian", records: 29 }, { fixture: "harborline", records: 20 }] });
     const before = await everything(w.t);
     expect(await seed(w.t)).toEqual({ ...w.seeded, state: "unchanged" });
     expect(await everything(w.t)).toEqual(before);
-    expect((await inspect(w.t)).fixtures).toMatchObject([{ present: true, records: 18, problems: [], history: 2 }, { present: true, records: 15, problems: [], history: 0 }]);
+    expect((await inspect(w.t)).fixtures).toMatchObject([{ present: true, records: 29, problems: [], history: 2 }, { present: true, records: 20, problems: [], history: 0 }]);
   });
 
   it("previews first, then removes exactly the previewed rows, and nothing the second time", async () => {
@@ -420,22 +423,22 @@ describe("seeding and resetting", () => {
     await w.dana.mutation(api.engineeringOs.markReviewed, { workspaceId: w.meridian, fixtureId: w.example });
     const before = await everything(w.t);
     const preview = await reset(w.t, "meridian");
-    expect(preview).toMatchObject({ state: "preview", removed: 0, confirmation: "remove 18 meridian records" });
+    expect(preview).toMatchObject({ state: "preview", removed: 0, confirmation: "remove 29 meridian records" });
     expect(await everything(w.t)).toEqual(before);
-    for (const wrong of ["", "yes", "remove 15 harborline records", "remove 18 meridian records "]) expect(await reset(w.t, "meridian", wrong)).toMatchObject({ state: "refused", removed: 0 });
+    for (const wrong of ["", "yes", "remove 20 harborline records", "remove 29 meridian records "]) expect(await reset(w.t, "meridian", wrong)).toMatchObject({ state: "refused", removed: 0 });
     expect(await everything(w.t)).toEqual(before);
 
     const listed = (preview as { wouldRemove: { table: string; id: string }[] }).wouldRemove;
-    expect(await reset(w.t, "meridian", "remove 18 meridian records")).toMatchObject({ state: "removed", removed: 18 });
+    expect(await reset(w.t, "meridian", "remove 29 meridian records")).toMatchObject({ state: "removed", removed: 29 });
     const after = await everything(w.t);
     const gone = Object.keys(before).flatMap((table) => before[table].filter((row) => !after[table].includes(row)).map((row) => (JSON.parse(row) as { _id: string })._id));
     expect(gone.sort()).toEqual(listed.map((entry) => entry.id).sort());
-    expect(await reset(w.t, "meridian", "remove 18 meridian records")).toEqual({ state: "nothing", removed: 0 });
+    expect(await reset(w.t, "meridian", "remove 29 meridian records")).toEqual({ state: "nothing", removed: 0 });
     expect(await w.t.run(async (ctx) => [await ctx.db.get(sentinel.workspaceId), await ctx.db.get(sentinel.clientId)])).not.toContain(null);
     // The other fixture is a scope of its own.
     expect((await inspect(w.t)).fixtures).toMatchObject([{ fixture: "meridian", present: false }, { fixture: "harborline", present: true, problems: [] }]);
     expect(await message(seed(w.t))).toContain("only one of the two");
-    await reset(w.t, "harborline", "remove 15 harborline records");
+    await reset(w.t, "harborline", "remove 20 harborline records");
     expect((await seed(w.t)).state).toBe("seeded");
   });
 
@@ -451,7 +454,7 @@ describe("seeding and resetting", () => {
       const w = await world();
       await change(w);
       const before = await everything(w.t);
-      const result = await reset(w.t, "meridian", "remove 18 meridian records");
+      const result = await reset(w.t, "meridian", "remove 29 meridian records");
       expect(result).toMatchObject({ state: "refused", removed: 0 });
       expect((result as { problems: string[] }).problems.join(" ")).toMatch(words);
       expect(await everything(w.t)).toEqual(before);
@@ -533,7 +536,7 @@ describe("nothing leaves a synthetic workspace", () => {
       const said = await message(fn._handler!(ctx, { workspaceId: w.meridian }));
       if (said !== SYNTHETIC_WORDS) open.push(name);
     }
-    expect(open.filter((name) => !PERSONAL.has(name)).sort()).toEqual(["engineeringOs:markReviewed", ...["approve", "cancel", "changeState", "compare", "endUse", "reverse", "review", "runExample", "start"].map((name) => `engineeringOsLibrary:${name}`)]);
+    expect(open.filter((name) => !PERSONAL.has(name)).sort()).toEqual(["engineeringOs:markReviewed", ...["cancel", "pause", "propose", "resume", "retry", "start"].map((name) => `engineeringOsDirector:${name}`), ...["approve", "cancel", "changeState", "compare", "endUse", "reverse", "review", "runExample", "start"].map((name) => `engineeringOsLibrary:${name}`)]);
   });
 
   it("is left alone by every scheduled job, and no agent can be started in it", async () => {

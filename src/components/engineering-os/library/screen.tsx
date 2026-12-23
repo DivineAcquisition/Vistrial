@@ -13,10 +13,10 @@ import type { Id } from "../../../../convex/_generated/dataModel";
 import { Canvas } from "../present/parts";
 import { BackLink, Trail } from "./back-link";
 import { agentPath, readFilters, skillPath, writeFilters, type Filters } from "./filters";
-import { Gone, ItemView, STALE_WORDS, newId, refusal, type Item } from "./item";
+import { ItemView, STALE_WORDS, refusal, type Item } from "./item";
 import { LibraryStatus, LibraryView, rowId } from "./lists";
 import { OutputFields } from "./output";
-import { Failed, Retry, isRefusal, useLibrary } from "./provider";
+import { Failed, Gone, Retry, isRefusal, newId, useLibrary } from "./provider";
 import { TransferView } from "./transfer";
 import { moment, type Output, type TransferDetail } from "./words";
 

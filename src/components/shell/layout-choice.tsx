@@ -22,8 +22,8 @@ function write(value: Stored) {
   }
 }
 
-export type LayoutChoice = { workspace: boolean; /** Set for the Vistrial team, who may go back to the older layout. */ choose: ((next: "new" | "older") => void) | null; };
-const CUSTOMER: LayoutChoice = { workspace: false, choose: null };
+export type LayoutChoice = { workspace: boolean; /** Set for the Vistrial team, who may go back to the older layout. */ choose: ((next: "new" | "older") => void) | null; /** Whether to show the way to Engineering OS, as the server answers it. */ engineeringOs: boolean };
+const CUSTOMER: LayoutChoice = { workspace: false, choose: null, engineeringOs: false };
 const LayoutContext = createContext<LayoutChoice>(CUSTOMER);
 
 /**
@@ -33,7 +33,7 @@ const LayoutContext = createContext<LayoutChoice>(CUSTOMER);
  * `team` is the server's answer, undefined until it comes. Until then the last answer in this browser is used, so
  * nobody sees one layout and then the other.
  */
-export function LayoutChoiceProvider({ team, children }: { team: boolean | undefined; children: ReactNode }) {
+export function LayoutChoiceProvider({ team, engineeringOs = false, children }: { team: boolean | undefined; engineeringOs?: boolean; children: ReactNode }) {
   const [stored, setStored] = useState<Stored>(() => (typeof window === "undefined" ? null : read()));
   const isTeam = team ?? stored !== null;
   useEffect(() => {
@@ -50,9 +50,10 @@ export function LayoutChoiceProvider({ team, children }: { team: boolean | undef
               write(next);
               setStored(next);
             },
+            engineeringOs,
           }
         : CUSTOMER,
-    [isTeam, stored],
+    [isTeam, stored, engineeringOs],
   );
   return <LayoutContext.Provider value={value}>{children}</LayoutContext.Provider>;
 }

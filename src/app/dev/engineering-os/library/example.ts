@@ -102,6 +102,7 @@ export function storyAgent(): AgentDetail {
   return {
     ...row,
     operator: true,
+    simulates: false,
     limits: "Never publishes or contacts anyone.",
     needs: "Approved research and an offer.",
     handsBack: "Reports and strategies with their sources.",
@@ -132,6 +133,7 @@ export function storyAdvisor(reader: boolean): AgentDetail {
   return {
     ...row,
     operator: !reader,
+    simulates: false,
     limits: role.limits,
     needs: role.needs,
     handsBack: role.handsBack,

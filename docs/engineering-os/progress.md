@@ -430,3 +430,30 @@ opening with and without a proper reason, the example, the library, an agent, a 
 **Not checked:** a real Clerk sign-in with a second factor. That needs a person (`isolation.md`, section 5).
 
 **Rollback:** revert the commit. No data to undo.
+
+## Phase 07: Director and controlled delegation
+
+**Done**, as a simulation. See `director.md`. Started from `c072ca8` on `rebuild/engineering-os`, clean. Phases 03 to 06 were
+checked in code first: the switch and grant (`access.ts`), exact versions (`registry.ts`), archive guards
+(`agentLifecycle.ts`), one-time operations (`operations.ts`) and the shell are all there and were reused.
+
+- A typed planner with one tested template, a checked graph, durable runs, a unit ledger and a brief made from its sources
+- New: `convex/engineeringOsDirector.ts`, `convex/lib/engineeringOs/director/`, `src/components/engineering-os/director/`, a page
+  for each plan, and stories. `convex/_generated/api.d.ts` was written by Convex, not by hand
+- Four tables added: sources, plans, runs, attempts. The examples are version 4, so **reset and seed them again**
+- **Support staff no longer see Engineering OS at all**, at the owner's word. They keep the admin desk
+
+| Command | Result |
+|---|---|
+| `npm test`, in two halves | 175 files, 1,562 tests pass |
+| `npm run typecheck`, `npm run lint` | Pass. 0 errors, 11 warnings, as before |
+| `npm run build`, `npm run assert:no-secrets` | Pass. 273 files scanned |
+
+**Checked in a browser** against a backend on this machine, with an invented sign-in: no client chosen, a request it cannot do,
+the plan, the start, the failure, a reload, the retry by keyboard, the brief, a source opened and closed, 6 units, a cancel, a
+revision, and another person opening the address. 390, 768 and 1440 px. No console errors.
+
+**Blocked, not failed:** a real Clerk sign-in with a second factor. Needs a person.
+
+**Decided here:** retry needs enough units for the steps waiting on it too; a run keeps steps and units in one row; Marketer is
+still the brief's Creator. **Rollback and gaps:** `director.md`, sections 8 and 9.

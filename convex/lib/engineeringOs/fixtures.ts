@@ -4,7 +4,9 @@
  */
 import { v, type Infer } from "convex/values";
 
-export const FIXTURE_VERSION = 3;
+import type { Source, SourcePart } from "./director/shapes";
+
+export const FIXTURE_VERSION = 4;
 
 export const FIXTURE_KEYS = ["meridian", "harborline"] as const;
 export type FixtureKey = (typeof FIXTURE_KEYS)[number];
@@ -31,7 +33,18 @@ export const engagementValidator = v.object({
 });
 export type Engagement = Infer<typeof engagementValidator>;
 
-export type Fixture = { key: FixtureKey; workspaceName: string; slug: string; clientName: string; engagement: Engagement };
+/** `sources` is what Director may read. Only what someone said or sent: nothing in it says what is wrong with it. */
+export type Fixture = { key: FixtureKey; workspaceName: string; slug: string; clientName: string; engagement: Engagement; sources: Omit<Source, "revision">[] };
+
+const report = (key: string, title: string, lead: string, due: string | null, body: string): Omit<Source, "revision"> => {
+  const parts: SourcePart[] = [
+    { id: "lead", label: "Lead", text: lead },
+    { id: "period", label: "Period", text: "Friday, December 18" },
+    { id: "due", label: "Due", text: due },
+    { id: "body", label: "Report", text: body },
+  ];
+  return { key, kind: "report", title, parts };
+};
 
 export const FIXTURES: Record<FixtureKey, Fixture> = {
   meridian: {
@@ -55,6 +68,34 @@ export const FIXTURES: Record<FixtureKey, Fixture> = {
         { key: "r4", title: "Lead 3, Friday report", status: "approvalDenied", note: "The manager said no, so the client did not receive it." },
       ],
     },
+    sources: [
+      {
+        key: "note-1",
+        kind: "note",
+        title: "Notes from the first conversation",
+        parts: [
+          { id: "today", label: "Today", text: "5 leads each spend 5 hours every Friday assembling status reports." },
+          { id: "target", label: "What they want", text: "We want each lead to spend 1 hour reviewing a draft." },
+          { id: "rate", label: "Staff time", text: "Staff time costs $35 per hour." },
+          { id: "dates", label: "Dates", text: "Some dates are missing." },
+          { id: "approval", label: "Approval", text: "No client should receive a report before a manager approves it." },
+        ],
+      },
+      report("report-1", "Lead 1's Friday report", "Lead 1", "Monday, December 21", "Two projects on track. One waits for a signature."),
+      report("report-2", "Lead 1's second copy", "Lead 1", "Monday, December 21", "Two projects on track. One waits for a signature."),
+      report("report-3", "Lead 2's Friday report", "Lead 2", null, "One project on track."),
+      report("report-4", "Lead 3's Friday report", "Lead 3", "Monday, December 21", "One project is late. The client has not been told."),
+      { key: "decision-1", kind: "decision", title: "Manager's decision on Lead 3's report", parts: [{ id: "decision", label: "Decision", text: "Denied: Lead 3's Friday report was not to go to the client." }] },
+      {
+        key: "review-1",
+        kind: "review",
+        title: "What was agreed before",
+        parts: [
+          { id: "decision", label: "Decision", text: "Approved: Start with the Friday reports, not the monthly ones." },
+          { id: "commitment", label: "Open commitment", text: "Send the client the questions before the call." },
+        ],
+      },
+    ],
   },
   harborline: {
     key: "harborline",
@@ -71,6 +112,7 @@ export const FIXTURES: Record<FixtureKey, Fixture> = {
       weeksPerYear: 50,
       reports: [{ key: "h1", title: "Monday notes", status: "received", note: "Complete." }],
     },
+    sources: [{ key: "note-1", kind: "note", title: "Harborline's notes", parts: [{ id: "today", label: "Today", text: "3 leads each spend 4 hours every Monday copying booking notes." }] }],
   },
 };
 

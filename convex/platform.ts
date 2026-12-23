@@ -15,7 +15,7 @@ export const get = staffQuery({
       .query("platformControls")
       .withIndex("by_key", (q) => q.eq("key", "platform"))
       .unique();
-    return { halted: row?.halted === true };
+    return { halted: row?.halted === true, /** Whether to show what is not for support staff. */ platformAdmin: ctx.staff.role === "platform_admin" };
   },
 });
 

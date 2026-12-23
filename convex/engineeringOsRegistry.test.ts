@@ -103,18 +103,18 @@ afterEach(() => {
 });
 
 describe("the definitions", () => {
-  it("are 14 roles in four groups, two of them today's agents under their own slugs", () => {
+  it("are 14 roles in four groups, three of them catalog agents under their own slugs, two active", () => {
     const names = (group: string) => REGISTRY.roles.filter((role) => role.group === group).map((role) => role.name);
     expect(names("coordination")).toEqual(["Director"]);
-    expect(names("growth")).toEqual(["Strategist", "Researcher", "Prospector", "Creator", "Dealmaker"]);
+    expect(names("growth")).toEqual(["Strategist", "Researcher", "Prospector", "Marketer", "Dealmaker"]);
     expect(names("consulting")).toEqual(["Analyst", "Advisor", "Architect", "Estimator"]);
     expect(names("engineering")).toEqual(["Engineer", "Inspector", "Coordinator", "Monitor"]);
-    expect(REGISTRY.roles.filter((role) => role.agentSlug).map((role) => [role.name, role.id])).toEqual([["Strategist", "growth-architect"], ["Dealmaker", "sales-conversion"]]);
+    expect(REGISTRY.roles.filter((role) => role.agentSlug).map((role) => [role.name, role.id])).toEqual([["Strategist", "growth-architect"], ["Marketer", "campaign-execution"], ["Dealmaker", "sales-conversion"]]);
     expect(REGISTRY.roles.filter((role) => roleStatus(REGISTRY, role) === "active").map((role) => role.name)).toEqual(["Strategist", "Dealmaker"]);
   });
 
-  it("leave the catalog's five planned agents where they are, and count none of them", () => {
-    expect(legacyOnly()).toEqual(["campaign-execution", "activation", "retention", "expansion", "operations-intelligence"].map((slug) => expect.objectContaining({ slug, status: "planned" })));
+  it("leave the catalog's other four planned agents where they are, and count none of them", () => {
+    expect(legacyOnly()).toEqual(["activation", "retention", "expansion", "operations-intelligence"].map((slug) => expect.objectContaining({ slug, status: "planned" })));
     expect(CATALOG).toHaveLength(7);
   });
 
@@ -136,8 +136,8 @@ describe("the definitions", () => {
   });
 
   it("give every role that is not built a contract with a shape, examples and no handler", () => {
-    for (const role of REGISTRY.roles.filter((row) => !row.agentSlug)) {
-      const own = [...PLANNED_CONTRACTS, ...ADVISOR_CONTRACTS].filter((row) => "roleId" in row.owner && row.owner.roleId === role.id);
+    for (const role of REGISTRY.roles.filter((row) => roleStatus(REGISTRY, row) === "planned")) {
+      const own = [...PLANNED_CONTRACTS, ...ADVISOR_CONTRACTS].filter((row) => ("roleId" in row.owner ? row.owner.roleId : row.owner.agentSlug) === role.id);
       expect(own.length, role.id).toBeGreaterThan(0);
       for (const row of own) expect([row.slug, row.handler.kind, row.examples.refused.length > 0]).toEqual([row.slug, "none", true]);
     }
@@ -181,6 +181,8 @@ describe("a registry that is not sound", () => {
 
   it("still follows the one real alias, and never guesses at a circle", () => {
     expect(findRole(REGISTRY, "sales")).toMatchObject({ ok: true, found: { id: "growth-architect" } });
+    // Creator and Marketer are one role, and it is called Marketer.
+    expect(findRole(REGISTRY, "creator")).toMatchObject({ ok: true, found: { id: "campaign-execution", name: "Marketer" } });
     expect(findRole(withAliases({ one: "two", two: "one" }), "one")).toEqual({ ok: false, reason: "ambiguous_alias" });
   });
 });
@@ -274,7 +276,7 @@ describe("whether one piece of work may run", () => {
   });
 
   it.each<[string, Partial<WorkRequest>, string]>([
-    ["a planned role's skill", { roleId: "creator", skillSlug: "content-draft", payload: PLANNED_CONTRACTS.find((row) => row.slug === "content-draft")!.examples.input }, "planned"],
+    ["a planned role's skill", { roleId: "campaign-execution", skillSlug: "content-draft", payload: PLANNED_CONTRACTS.find((row) => row.slug === "content-draft")!.examples.input }, "planned"],
     ["a proposed binding", { roleId: "researcher", skillSlug: "market-intelligence", payload: { projectId: "p" } }, "proposed_only"],
     ["Strategist's own skill where the agent is off", { roleId: "growth-architect", skillSlug: "offer-intelligence", payload: {} }, "agent_off"],
   ])("may be asked for but not run: %s", async (_, more, reason) => {

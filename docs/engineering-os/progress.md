@@ -252,4 +252,4 @@ backend; nothing was deployed.
 **Rollback.** Before a deployment, revert the commit. After one, keep the two schema additions (`registry.md`, section
 10). The same is true of the optional fields added in "Fixes after Phase 03".
 
-**Next: Phase 05**, only when asked. It needs one decision first: whether Marketer becomes Creator.
+**Since decided:** Marketer and Creator are one role, called Marketer, on the existing id (`registry.md`, section 2).

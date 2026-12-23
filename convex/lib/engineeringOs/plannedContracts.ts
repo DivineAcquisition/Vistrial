@@ -84,7 +84,7 @@ export const PLANNED_CONTRACTS: readonly SkillContract[] = [
   planned({
     slug: "content-draft",
     name: "Draft content",
-    owner: { roleId: "creator" },
+    owner: { agentSlug: "campaign-execution" },
     phase: "21",
     input: v.object({ clientId, strategy: versionRef, strategyApproved: v.boolean(), brandKit: versionRef, format: v.union(v.literal("email"), v.literal("post"), v.literal("page")) }),
     inputRule: needsApproved("strategyApproved", "The strategy is not approved."),

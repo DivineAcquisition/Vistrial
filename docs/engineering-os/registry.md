@@ -8,9 +8,10 @@ Phase 04. The 14 roles, the versioned skills each may use, and the check that de
 **Roles are a typed view in code over the existing catalog and skill modules.** They are not new catalog agents.
 
 - `ensureAgents` (`convex/lib/agents.ts`) writes the catalog into shared tables that every organization reads, and
-  deletes or retires what the catalog does not name (G12). Twelve new catalog agents would have appeared in every
+  deletes or retires what the catalog does not name (G12). New catalog agents would have appeared in every
   organization. A view writes nothing there, so nothing can leak and there is nothing to migrate.
-- Strategist and Dealmaker **are** the catalog agents `growth-architect` and `sales-conversion`, read from it by slug.
+- Strategist, Dealmaker and Marketer **are** the catalog agents `growth-architect`, `sales-conversion` and
+  `campaign-execution`, read from it by slug.
 - An existing skill's contract is read from its own module (`skillFor`): owner, tools and version cannot drift apart.
 
 **Two additions are stored.** Both are additive, and neither needs a migration:
@@ -30,7 +31,7 @@ Status is worked out: **active** needs a live catalog agent that owns a skill wi
 | Growth | Strategist | `growth-architect` | **Active** | 8 that run; Channel plan reserved | 19 |
 | Growth | Researcher | `researcher` | Planned | Account research | 20 |
 | Growth | Prospector | `prospector` | Planned | Draft outreach | 20 |
-| Growth | Creator | `creator` | Planned | Draft content | 21 |
+| Growth | Marketer | `campaign-execution` | Planned | Draft content | 21 |
 | Growth | Dealmaker | `sales-conversion` | **Active** | 7 that run | 14 |
 | Consulting | Analyst | `analyst` | Planned | Confirm discovery | 09 |
 | Consulting | Advisor | `advisor` | Planned | Six, section 5 | 10 |
@@ -56,14 +57,17 @@ Four different things, often confused:
 |---|---|---|
 | `growth-architect` (was `sales`, still followed) | Strategist | The same id |
 | `sales-conversion` | Dealmaker | The same id |
-| `campaign-execution` | Marketer | Not a role. **Overlaps Creator**, and part of Prospector |
+| `campaign-execution` | Marketer | The same id. **The brief's Creator is this role** |
 | `activation` | Starter | Not a role. May overlap Coordinator |
 | `retention` | Keeper | Not a role. May overlap Monitor |
 | `expansion` | Expander | Not a role |
 | `operations-intelligence` | Operator | Not a role. May overlap Monitor |
 
-The five stay in the catalog, still "planned", and are listed by `legacyOnly()`. Whether Marketer becomes Creator is the
-owner's decision: Marketer was to run campaigns, while Creator only drafts.
+The last four stay in the catalog, still "planned", and are listed by `legacyOnly()`.
+
+**Marketer and Creator are one role, called Marketer** (the owner's decision, 2026-12-23). It keeps the existing id, so
+nothing that points at `campaign-execution` moves, and `creator` still finds it. It drafts. Running an approved campaign,
+which Marketer was described as doing, is not built and would need its own permission.
 
 ## 3. Owning a skill is not permission to use it
 
@@ -76,7 +80,7 @@ owner's decision: Marketer was to run campaigns, while Creator only drafts.
 - A binding names one version. There is no "latest".
 - A role uses the tools in **its own** binding. It never borrows the owner's.
 - Proposed: Director on task proposer; Researcher on market intelligence, landing page teardown and industry trends;
-  Creator on creative production and landing page build; Monitor on growth diagnostics.
+  Marketer on creative production and landing page build; Monitor on growth diagnostics.
 
 **What really runs.** In ordinary organizations, the same 15 skills as before, started from the same screens
 (`STARTERS`, `contracts.ts`). In a synthetic workspace, only `example-report-count`, a sum with no effects that
@@ -171,7 +175,7 @@ data, so it proves the layout and not the permissions. For those, run
 - Nothing writes an approval of Engineering OS work yet, or runs a queued ticket: only the checks exist.
 - `ensureAgents` still reads at most 50 agents and 100 skills (G12). The catalog has 7 and 13, and this phase adds none.
 - A run's version is stored but not shown on a screen.
-- The five legacy agents' overlaps need the owner's decision before anything is archived.
+- Starter, Keeper and Operator may still overlap new roles. That needs the owner's decision before they are archived.
 
 ## 10. Undoing it
 
@@ -183,5 +187,4 @@ data, so it proves the layout and not the permissions. For those, run
 
 - Archive a role by changing its bindings or grants. Never the skill, its owner, or a catalog row.
 - Ask `eligibilityOf`; do not write a second check. A new write needs `syntheticToo: true` and a place in the sweep test.
-- Decide Marketer and Creator first.
 - Keep passing: `engineeringOsRegistry`, `engineeringOs`, `engineeringOs.baseline` and `loadOrder` tests.

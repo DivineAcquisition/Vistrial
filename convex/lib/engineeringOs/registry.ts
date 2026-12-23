@@ -1,8 +1,8 @@
 /**
  * The 14 roles of Engineering OS and what each may use (docs/engineering-os/registry.md).
  *
- * This is a view over the catalog and the skill modules, not a second list of agents. Strategist and Dealmaker are
- * the existing agents under their existing slugs. The other twelve exist only here: nothing is written to the
+ * This is a view over the catalog and the skill modules, not a second list of agents. Strategist, Dealmaker
+ * and Marketer are the existing agents under their existing slugs. The other eleven exist only here: nothing is written to the
  * `agents` or `skills` tables, so no organization gains an agent, and the catalog's own planned agents stay as
  * they are (`legacyOnly`).
  */
@@ -48,6 +48,7 @@ export type Registry = {
   aliases: Readonly<Record<string, string>>;
 };
 
+const MARKETER = "campaign-execution";
 const nameOf = (slug: string) => CATALOG.find((agent) => agent.slug === slug)!.name;
 
 const ROLES: readonly Omit<RoleDefinition, "sort">[] = [
@@ -55,7 +56,8 @@ const ROLES: readonly Omit<RoleDefinition, "sort">[] = [
   { id: GROWTH_ARCHITECT, name: nameOf(GROWTH_ARCHITECT), group: "growth", job: "Chooses who to reach, through which channel, with what message, and whether the numbers work.", needs: "Approved research and an offer.", handsBack: "Reports and strategies with their sources.", limits: "Never publishes or contacts anyone.", agentSlug: GROWTH_ARCHITECT, phase: "19" },
   { id: "researcher", name: "Researcher", group: "growth", job: "Researches accounts and markets, each finding linked to its source.", needs: "A question and public sources.", handsBack: "Findings, and what is still unanswered.", limits: "Reads public sources only.", phase: "20" },
   { id: "prospector", name: "Prospector", group: "growth", job: "Checks fit and suppression, then drafts outreach to one person.", needs: "A prospect with a clear suppression check.", handsBack: "A draft for a person to read.", limits: "Never sends.", phase: "20" },
-  { id: "creator", name: "Creator", group: "growth", job: "Drafts content and campaigns from an approved strategy.", needs: "An approved strategy and a brand kit.", handsBack: "Drafts with the claims they make.", limits: "Never publishes or spends.", phase: "21" },
+  // One role for making campaigns and, later, running them. The brief calls it Creator; the owner chose to keep Marketer.
+  { id: MARKETER, name: nameOf(MARKETER), group: "growth", job: "Drafts content and campaigns from an approved strategy.", needs: "An approved strategy and a brand kit.", handsBack: "Drafts with the claims they make.", limits: "Only drafts. Running an approved campaign is not built, and will need its own permission.", agentSlug: MARKETER, phase: "21" },
   { id: SALES_CONVERSION, name: nameOf(SALES_CONVERSION), group: "growth", job: "Reviews sales calls, and drafts follow-ups and proposals.", needs: "Calls, a CRM and approved offers.", handsBack: "Reviews, drafts and proposals.", limits: "Never sends, sets a price or closes a deal.", agentSlug: SALES_CONVERSION, phase: "14" },
   { id: "analyst", name: "Analyst", group: "consulting", job: "Finds the facts and constraints in discovery, for a person to confirm.", needs: "Transcripts of the client's own calls.", handsBack: "A snapshot of facts, gaps and conflicts.", limits: "Never confirms a fact itself.", phase: "09" },
   { id: "advisor", name: "Advisor", group: "consulting", job: "Models what a change is worth, compares scenarios and prepares the assessment.", needs: "Confirmed facts and an approved baseline.", handsBack: "Estimates, labelled as estimates, and an assessment.", limits: "Never calls an estimate a result, and never sends.", phase: "10" },
@@ -73,8 +75,8 @@ const PROPOSED: readonly [roleId: string, skillSlug: string][] = [
   ["researcher", "market-intelligence"],
   ["researcher", "landing-page-teardown"],
   ["researcher", "industry-trends"],
-  ["creator", "creative-production"],
-  ["creator", "landing-page-build"],
+  [MARKETER, "creative-production"],
+  [MARKETER, "landing-page-build"],
   ["monitor", "growth-diagnostics"],
 ];
 
@@ -91,7 +93,7 @@ function build(): Registry {
       { roleId: "director", skillSlug: EXAMPLE_SKILL, version: exampleContract.version, basis: "shared", tools: [] },
       ...PROPOSED.map(([roleId, skillSlug]): Binding => ({ roleId, skillSlug, version: versionOf(skillSlug), basis: "proposed", tools: [] })),
     ],
-    aliases: RENAMED_AGENTS,
+    aliases: { ...RENAMED_AGENTS, creator: MARKETER },
   };
 }
 

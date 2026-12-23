@@ -19,7 +19,7 @@ describe("the Engineering OS frame", () => {
   it("leads to its own pages, the admin desk and the app, and offers nothing from the customer app", () => {
     const html = shell({ workspaces: [workspace("a", "Example one")] });
     const links = [...html.matchAll(/<a [^>]*href="([^"]+)"/g)].map((match) => match[1]);
-    expect(new Set(links)).toEqual(new Set(["#workspace-main", "/admin/os", "/admin/os/library", "/admin", "/app"]));
+    expect(new Set(links)).toEqual(new Set(["#workspace-main", "/admin/os", "/admin/os/engagements", "/admin/os/library", "/admin", "/app"]));
     expect(html).toContain("Example one");
     expect(html).not.toContain('aria-label="Choose a workspace"');
     expect(html.match(/aria-current="page"/g)).toHaveLength(1);

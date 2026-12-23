@@ -16,7 +16,7 @@ export type DirectorState = "proposed" | "running" | "partial" | "budget" | "pau
 export const storyDesk = (plans = true, twins = false): Desk => ({
   operator: true,
   clients: [{ id: id("a"), name: FIXTURES.meridian.clientName, addedAt: AT, sources: 7 }, ...(twins ? [{ id: id<"clients">("b"), name: FIXTURES.meridian.clientName, addedAt: AT + 86_400_000, sources: 1 }] : [])],
-  plans: plans ? [{ id: id("plan-1"), client: FIXTURES.meridian.clientName, goal: "An internal brief for the discovery call.", revision: 1, at: AT, status: "partial" }] : [],
+  plans: plans ? [{ id: id("plan-1"), client: FIXTURES.meridian.clientName, goal: "An internal brief for the discovery call.", engagement: null, revision: 1, at: AT, status: "partial" }] : [],
   ceiling: 8,
   mostUnits: 40,
   mostWords: 500,
@@ -70,6 +70,7 @@ export function storyPlan(state: DirectorState): PlanView {
     request: "Prepare my discovery call.",
     goal: answer.goal,
     mode: "simulation",
+    engagement: null,
     client: { id: id("a"), name: FIXTURES.meridian.clientName },
     requestedBy: "Dana",
     createdAt: AT,

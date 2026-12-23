@@ -11,6 +11,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalAction, internalMutation, type MutationCtx, type QueryCtx } from "./_generated/server";
+import { addLink } from "./engagements";
 import { hasSecondFactor } from "./lib/access";
 import { revisionsOf } from "./lib/agentLifecycle";
 import { workspaceMutation, workspaceQuery, type MemberAccess } from "./lib/builders";
@@ -22,6 +23,7 @@ import { DEFAULT_CEILING, discoveryPlanner } from "./lib/engineeringOs/director/
 import type { RunStep } from "./lib/engineeringOs/director/shapes";
 import { SimulationFailure, resultProblem, simulate, workerFor, type BriefOutput, type ChecksOutput, type DecisionsOutput, type ProcessOutput } from "./lib/engineeringOs/director/simulation";
 import { needed, remaining, settled, staleSteps, statusOf } from "./lib/engineeringOs/director/state";
+import { activeLinks } from "./lib/engineeringOs/engagements/links";
 import { backendEnvironment } from "./lib/engineeringOs/environment";
 import { nameOf } from "./lib/engineeringOs/lifecycle";
 import { once } from "./lib/engineeringOs/operations";
@@ -62,6 +64,9 @@ async function open(ctx: Ctx, action: EngineeringOsAction, planRow: string) {
 const runOf = (ctx: Pick<QueryCtx, "db">, plan: Plan) => ctx.db.query("engineeringOsRuns").withIndex("by_plan", (q) => q.eq("workspaceId", plan.workspaceId).eq("plan", plan._id)).unique();
 const attemptsOf = (ctx: Pick<QueryCtx, "db">, run: Run) => ctx.db.query("engineeringOsAttempts").withIndex("by_run", (q) => q.eq("workspaceId", run.workspaceId).eq("run", run._id)).collect();
 const operationOf = (ctx: Ctx, operationId: string) => ({ workspaceId: ctx.workspaceId, actor: ctx.identity.subject, operationId });
+
+/** Files an event with the engagement a plan was made in, when there is one. */
+const about = (plan: Pick<Plan, "engagementId">) => (plan.engagementId ? { engagementId: plan.engagementId, topic: "evidence" as const, audience: "internal" as const } : {});
 
 // ---------- What is shown ----------
 
@@ -109,7 +114,7 @@ export const desk = workspaceQuery({
     for (const plan of [...newest.values()].slice(0, 10)) {
       const run = await runOf(ctx, plan);
       const stale = staleSteps(plan.steps, await changedSources(ctx, plan));
-      plans.push({ id: plan._id, client: clients.find((row) => row.id === plan.clientId)!.name, goal: plan.goal, revision: plan.revision, at: run?.changedAt ?? plan.createdAt, status: run ? statusOf(run, stale) : ("proposed" as const) });
+      plans.push({ id: plan._id, client: clients.find((row) => row.id === plan.clientId)!.name, goal: plan.goal, engagement: plan.engagementId ? ((await ctx.db.get(plan.engagementId))?.title ?? null) : null, revision: plan.revision, at: run?.changedAt ?? plan.createdAt, status: run ? statusOf(run, stale) : ("proposed" as const) });
     }
     return { operator, clients, plans, ceiling: DEFAULT_CEILING, mostUnits: LIMITS.ceiling, mostWords: LIMITS.request };
   },
@@ -165,6 +170,8 @@ export const view = workspaceQuery({
       request: plan.request,
       goal: plan.goal,
       mode: plan.mode,
+      /** Where it was asked for. Null for the client as a whole. */
+      engagement: plan.engagementId ? { id: plan.engagementId, title: (await ctx.db.get(plan.engagementId))?.title ?? "An engagement that is gone" } : null,
       client: { id: client._id, name: client.name },
       requestedBy: planner?.displayName ?? "A former member",
       createdAt: plan.createdAt,
@@ -202,12 +209,13 @@ export const evidence = workspaceQuery({
 });
 
 // ---------- What a person decides. Each names its permission, happens once and leaves an event. ----------
+// Director's history is read by everyone who may see the workspace, so no event names a client.
 
 const operationId = v.string();
 
 /** Proposes a plan, or says why there is none. It reads the names of sources and starts nothing. */
 export const propose = workspaceMutation({
-  args: { operationId, clientId: v.string(), request: v.string(), ceiling: v.number(), rehearse: v.boolean(), revises: v.optional(v.object({ planRow: v.string() })) },
+  args: { operationId, clientId: v.string(), request: v.string(), ceiling: v.number(), rehearse: v.boolean(), revises: v.optional(v.object({ planRow: v.string() })), /** Asked for inside one engagement: it reads only what is linked there. */ engagementId: v.optional(v.string()) },
   syntheticToo: true,
   handler: async (ctx, { operationId: id, ...args }) => {
     const { client, fixture } = await enter(ctx, "request", args.clientId);
@@ -215,20 +223,29 @@ export const propose = workspaceMutation({
     if (!request) throw userError("Say what you want prepared.");
     if (request.length > LIMITS.request) throw userError(`Keep it under ${LIMITS.request} characters.`);
     const earlier = args.revises ? (await open(ctx, "request", args.revises.planRow)).plan : null;
+    const wanted = args.engagementId === undefined ? null : ctx.db.normalizeId("engagements", args.engagementId);
+    const engagement = wanted ? await ctx.db.get(wanted) : null;
+    // Another client's engagement, or one that is not there, is not found. It is never quietly dropped.
+    if (args.engagementId !== undefined && (!engagement || engagement.workspaceId !== ctx.workspaceId || engagement.clientId !== client._id)) notFound();
     type Receipt = { outcome: "proposed"; planRow: Id<"engineeringOsPlans"> } | { outcome: "clarify" | "unsupported" | "missing"; words: string } | { outcome: "refused"; reason: string };
     return once<Receipt>(ctx, operationOf(ctx, id), { propose: args }, async () => {
       if (earlier) {
         if ((await latestRevision(ctx, ctx.workspaceId, earlier.planId))?._id !== earlier._id) return { receipt: { outcome: "refused", reason: "plan_superseded" } };
         if ((await runOf(ctx, earlier))?.steps.some((row) => row.state === "running")) return { receipt: { outcome: "refused", reason: "run_busy" } };
+        // A plan stays with the engagement it was made in.
+        if (earlier.engagementId !== engagement?._id) return { receipt: { outcome: "refused", reason: "made_for_another" } };
       }
+      if (engagement && (engagement.stage === "archived" || engagement.stage === "completed")) return { receipt: { outcome: "refused", reason: "engagement_closed" } };
+      const linked = engagement ? new Set((await activeLinks(ctx, engagement)).filter((row) => row.kind === "source").map((row) => row.ref)) : null;
       const scope = { workspaceId: ctx.workspaceId, clientId: client._id };
-      const sources = (await latestSources(ctx, scope)).map((row) => ({ key: row.key, revision: row.revision, kind: row.kind }));
+      const sources = (await latestSources(ctx, scope)).filter((row) => !linked || linked.has(row.key)).map((row) => ({ key: row.key, revision: row.revision, kind: row.kind }));
       const answer = discoveryPlanner.plan({ text: request, sources: sources.map(({ key, kind }) => ({ key, kind })) });
       if (answer.kind !== "plan") return { receipt: { outcome: answer.kind, words: answer.words } };
       const used = new Set(answer.steps.flatMap((step) => step.inputs));
       const draft = {
         ...scope,
         fixtureId: fixture._id,
+        ...(engagement ? { engagementId: engagement._id } : {}),
         planId: earlier?.planId ?? crypto.randomUUID(),
         revision: (earlier?.revision ?? 0) + 1,
         requestedBy: ctx.identity.subject,
@@ -244,7 +261,7 @@ export const propose = workspaceMutation({
       const problem = planProblems(draft)[0];
       if (problem) return { receipt: { outcome: "refused", reason: problem.code } };
       const planRow = await ctx.db.insert("engineeringOsPlans", { ...draft, digest: await digestOfPlan(draft), createdAt: Date.now() });
-      return { receipt: { outcome: "proposed", planRow }, event: { action: "planProposed", roleId: "director", summary: `A plan was proposed for ${client.name}, revision ${draft.revision}.`, reason: draft.goal } };
+      return { receipt: { outcome: "proposed", planRow }, event: { action: "planProposed", roleId: "director", ...about(draft), summary: `A plan was proposed, version ${draft.revision}.`, reason: draft.goal } };
     });
   },
 });
@@ -256,7 +273,7 @@ export const start = workspaceMutation({
   args: { operationId, planRow: v.string(), digest: v.string() },
   syntheticToo: true,
   handler: async (ctx, args) => {
-    const { plan, client, grantId } = await open(ctx, "dispatch", args.planRow);
+    const { plan, grantId } = await open(ctx, "dispatch", args.planRow);
     return once<Decision>(ctx, operationOf(ctx, args.operationId), { start: plan._id, digest: args.digest }, async () => {
       if (await runOf(ctx, plan)) return { receipt: { outcome: "done" } };
       if (args.digest !== plan.digest) return { receipt: { outcome: "refused", reason: "plan_changed" } };
@@ -271,7 +288,7 @@ export const start = workspaceMutation({
       const now = Date.now();
       const runId = await ctx.db.insert("engineeringOsRuns", { workspaceId: ctx.workspaceId, clientId: plan.clientId, plan: plan._id, planDigest: plan.digest, actor: ctx.identity.subject, grantId, control: "active", steps, reserved: 0, charged: 0, startedBy: ctx.identity.subject, startedAt: now, changedAt: now });
       await wake(ctx, plan, (await ctx.db.get(runId))!);
-      return { receipt: { outcome: "done" }, event: { action: "runStarted", roleId: "director", summary: `A simulation was started for ${client.name}, plan revision ${plan.revision}, up to ${plan.ceiling} units.`, reason: "It sends nothing and approves nothing." } };
+      return { receipt: { outcome: "done" }, event: { action: "runStarted", roleId: "director", ...about(plan), summary: `A simulation was started, plan version ${plan.revision}, up to ${plan.ceiling} units.`, reason: "It sends nothing and approves nothing." } };
     });
   },
 });
@@ -291,7 +308,7 @@ export const retry = workspaceMutation({
       if (stop) return { receipt: { outcome: "refused", reason: stop } };
       const next = await write(ctx, run, { steps: change(run, args.step, { state: "waiting", reason: undefined }) });
       await wake(ctx, plan, next);
-      return { receipt: { outcome: "done" }, event: { action: "stepRetried", roleId: "director", summary: `${plan.steps.find((row) => row.key === args.step)!.title} was tried again, attempt ${args.attempt}.`, reason: `It had stopped with ${state.reason ?? "no reason"}.` } };
+      return { receipt: { outcome: "done" }, event: { action: "stepRetried", roleId: "director", ...about(plan), summary: `${plan.steps.find((row) => row.key === args.step)!.title} was tried again, attempt ${args.attempt}.`, reason: `It had stopped with ${state.reason ?? "no reason"}.` } };
     });
   },
 });
@@ -306,7 +323,7 @@ export const pause = workspaceMutation({
       const run = await runOf(ctx, plan);
       if (!run || run.control !== "active" || run.brief) return { receipt: { outcome: "refused", reason: "not_running" } };
       await write(ctx, run, { control: "paused", pausedReason: undefined });
-      return { receipt: { outcome: "done" }, event: { action: "runPaused", roleId: "director", summary: "The simulation was paused. Work already under way finishes.", reason: "A person paused it." } };
+      return { receipt: { outcome: "done" }, event: { action: "runPaused", roleId: "director", ...about(plan), summary: "The simulation was paused. Work already under way finishes.", reason: "A person paused it." } };
     });
   },
 });
@@ -324,7 +341,7 @@ export const resume = workspaceMutation({
       if (stop) return { receipt: { outcome: "refused", reason: stop } };
       const next = await write(ctx, run, { control: "active", pausedReason: undefined, actor: ctx.identity.subject, grantId });
       await wake(ctx, plan, next);
-      return { receipt: { outcome: "done" }, event: { action: "runResumed", roleId: "director", summary: "The simulation went on from what was finished.", reason: "A person resumed it." } };
+      return { receipt: { outcome: "done" }, event: { action: "runResumed", roleId: "director", ...about(plan), summary: "The simulation went on from what was finished.", reason: "A person resumed it." } };
     });
   },
 });
@@ -341,7 +358,7 @@ export const cancel = workspaceMutation({
       let current = run;
       for (const attempt of (await attemptsOf(ctx, run)).filter((row) => row.state === "running")) current = await settle(ctx, current, attempt, { state: "cancelled", code: "run_cancelled" });
       await write(ctx, current, { control: "cancelled", steps: current.steps.map((row) => (row.state === "done" ? row : { ...row, state: "cancelled" as const, reason: "run_cancelled" })) });
-      return { receipt: { outcome: "done" }, event: { action: "runCancelled", roleId: "director", summary: "The simulation was cancelled. What was finished is kept.", reason: "A person cancelled it." } };
+      return { receipt: { outcome: "done" }, event: { action: "runCancelled", roleId: "director", ...about(plan), summary: "The simulation was cancelled. What was finished is kept.", reason: "A person cancelled it." } };
     });
   },
 });
@@ -474,9 +491,20 @@ export const finish = internalMutation({
     const steps = change(next, step.key, { state: "done", reason: undefined });
     const last = steps.every((row) => row.state === "done");
     await wake(ctx, plan, await write(ctx, next, { steps, ...(last ? { brief: attempt._id } : {}) }));
+    if (last && plan.engagementId) await fileBrief(ctx, plan, run.actor);
     return { kept: true };
   },
 });
+
+/** Puts a finished brief with the engagement it was asked for in, once. `planStop` has just checked that they still belong together. */
+async function fileBrief(ctx: MutationCtx, plan: Plan, actor: string) {
+  const engagement = plan.engagementId ? await ctx.db.get(plan.engagementId) : null;
+  if (!engagement || engagement.clientId !== plan.clientId) return;
+  if ((await activeLinks(ctx, engagement)).some((row) => row.kind === "brief" && row.ref === plan._id)) return;
+  const { event } = await addLink(ctx, engagement, { kind: "brief", ref: plan._id, version: plan.revision }, "Director's discovery brief", actor);
+  const operationId = `brief-${plan._id}`;
+  await ctx.db.insert("engineeringOsEvents", { ...event, workspaceId: plan.workspaceId, engagementId: engagement._id, audience: "internal", at: Date.now(), actor: "engineeringOs", reason: "It was asked for in this engagement.", operationId, requestDigest: operationId, receipt: "{}" });
+}
 
 /** One worker, for one step. It may be sent twice, or die: the claim and the lease settle both. */
 export const work = internalAction({

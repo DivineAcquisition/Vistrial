@@ -6,7 +6,7 @@ import { v, type Infer } from "convex/values";
 
 import type { Source, SourcePart } from "./director/shapes";
 
-export const FIXTURE_VERSION = 4;
+export const FIXTURE_VERSION = 5;
 
 export const FIXTURE_KEYS = ["meridian", "harborline"] as const;
 export type FixtureKey = (typeof FIXTURE_KEYS)[number];

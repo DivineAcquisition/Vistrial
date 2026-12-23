@@ -9,7 +9,7 @@ import { v, type Infer } from "convex/values";
 
 import { SALES_CONVERSION } from "../../../catalog";
 import { outputProblem, type SkillContract } from "../contracts";
-import { SIMULATED, evidenceRef, sourceValidator, type EvidenceRef, type Source } from "./shapes";
+import { SIMULATED, evidenceRef, reportPrint, sourceValidator, type EvidenceRef, type Source } from "./shapes";
 
 export const PROCESS_SKILL = `${SIMULATED}process-summary`;
 export const DECISIONS_SKILL = `${SIMULATED}prior-decisions`;
@@ -58,7 +58,6 @@ const NO_EVIDENCE = "Something is said with no evidence behind it.";
 // ---------- The work ----------
 
 const at = (source: Source, part: string): EvidenceRef => ({ source: source.key, revision: source.revision, part });
-const same = (value: string | null) => (value ?? "").toLowerCase().replace(/\s+/g, " ").trim();
 
 function readProcess(input: { sources: Source[] }): ProcessOutput {
   const lines = input.sources.flatMap((source) => source.parts.map((part) => ({ text: part.text ?? "", ref: at(source, part.id) })));
@@ -104,7 +103,7 @@ function checkReports(input: { sources: Source[]; process: ProcessOutput }): Che
   const out: ChecksOutput = { reports: 0, duplicates: [], missingDates: [], conflicts: [] };
   const leads = input.process.facts.find((row) => row.key === "leads");
   for (const source of input.sources) {
-    const print = ["lead", "period", "body"].map((id) => same(text(source, id))).join("|");
+    const print = reportPrint(source);
     const first = seen.get(print);
     if (first) {
       out.duplicates.push({ title: first.title, evidence: [at(first, "body"), at(source, "body")] });

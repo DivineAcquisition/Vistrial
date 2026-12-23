@@ -32,7 +32,8 @@ the page's own rules, which this phase did not touch.
 | Intelligence | Research sessions, Evidence | `/app/research`, `/app/evidence` | Same as before | Library |
 | | Reports, Run history | `/app/assets`, `/app/runs` | Same as before | Pages with no link |
 
-Engineering OS has a list of its own (`osNavigation`), and the two never mix: **Example engagement** at `/admin/os`, and
+Engineering OS has a list of its own (`osNavigation`), and the two never mix: **Engagements** at `/admin/os/engagements`,
+**Example engagement** at `/admin/os`, and
 **Agents & Skills** at `/admin/os/library`. Later phases add their pages there, each when it works.
 
 **Left out on purpose:** `/app/day` (a placeholder), and four old addresses that lead into Settings. There is no messages

@@ -457,3 +457,32 @@ revision, and another person opening the address. 390, 768 and 1440 px. No conso
 
 **Decided here:** retry needs enough units for the steps waiting on it too; a run keeps steps and units in one row; Marketer is
 still the brief's Creator. **Rollback and gaps:** `director.md`, sections 8 and 9.
+
+## Phase 08: client engagement workspace
+
+**Done**, on invented records. See `engagements.md`. Started from `bfef1e3` on `rebuild/engineering-os`, clean, right after
+Phase 07. Client checks, lead rules, `projectId` on reviews and proposals, asset versions, storage and exports were read first.
+
+- Engagements with their own id, links to existing records, milestones with judged criteria, a timeline, files, and a preview
+  of what a client could be shown. Director can be asked from inside one
+- New: `convex/engagements.ts`, `convex/engagementFiles.ts`, `convex/lib/engineeringOs/engagements/`,
+  `src/components/engineering-os/engagements/`, `/admin/os/engagements`. `convex/_generated/api.d.ts` was written by Convex
+- Five tables added, and optional fields on events and plans. No existing record is changed, linked or turned into one of these
+- `convex/lib/builders.ts`: an action may say it is allowed in a synthetic workspace. Only the two file actions do
+- The examples are version 5: **reset and seed them again**
+
+| Command | Result |
+|---|---|
+| `npm test`, in two halves | 177 files, 1,609 tests pass |
+| `npm run typecheck`, `npm run lint` | Pass. 0 errors, 11 warnings, as before |
+| `npm run build`, `npm run assert:no-secrets` | Pass. 277 files scanned. With production settings every Engineering OS page answers 404 |
+
+**Checked in a browser** against a backend on this machine, with an invented sign-in: client to engagement, evidence opened and
+closed, a lead refused without a reason and then linked, a file added and downloaded, a brief made and filed, a criterion judged,
+the timeline filtered and reloaded, the preview and its file, the second engagement empty of the first, another person refused,
+and access taken away while a page was open. 390, 768 and 1440 px. No console errors.
+
+**Found and fixed on the way:** Director's history named the client, and is read by people who may not see that client. A panel
+asked the server without end, because a query's name is a new object each time it is written.
+
+**Blocked, not failed:** a real Clerk sign-in with a second factor. Needs a person. **Rollback and gaps:** `engagements.md`.

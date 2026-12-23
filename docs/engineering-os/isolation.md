@@ -81,12 +81,12 @@ npx convex run engineeringOsFixtures:reset   '{"target":"<target>","fixture":"me
 |---|---|---|
 | For | The page | The isolation check. Nobody can sign in to it |
 | Records, operator only | 8 | 8 |
-| Records, operator and reader | 29 | 20 |
+| Records, operator and reader | 59 | 23 |
 
 - `reader` is optional. Both people must already belong to an ordinary organization on that deployment.
 - **Seeding twice** changes nothing and answers `unchanged`.
-- **Reset only previews.** It lists each record and gives a confirmation such as `remove 29 meridian records`. Run it
-  again with `"confirm":"remove 29 meridian records"` to remove exactly those. A second time removes 0.
+- **Reset only previews.** It lists each record and gives a confirmation such as `remove 59 meridian records`. Run it
+  again with `"confirm":"remove 59 meridian records"` to remove exactly those. A second time removes 0.
 - **Reset refuses** when a record moved, is missing or was added by someone, or when the marker does not match. It
   never goes by name.
 - **Kept on purpose:** the audit log, staff grants, and when people last visited. The preview lists them.

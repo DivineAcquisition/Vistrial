@@ -59,6 +59,8 @@ const REASON: Record<string, string> = {
   run_busy: "Work is still under way. Pause it, or wait a moment",
   not_running: "It is not running",
   not_paused: "It is not paused",
+  engagement_closed: "Its engagement is closed",
+  made_for_another: "It was made for another engagement",
   not_failed: "There is nothing to try again",
   already_retried: "That was already tried again",
   ceiling_too_small: "That is fewer units than one try at every step",

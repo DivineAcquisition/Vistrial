@@ -6,6 +6,7 @@ import { briefView } from "./lib/dealmaker/briefView";
 import { proposalView } from "./lib/dealmaker/proposalView";
 import { reviewView } from "./lib/dealmaker/reviewView";
 import { attemptState, planFields, runControl, runStep, sourceFields } from "./lib/engineeringOs/director/shapes";
+import { acceptance, blocker, criterion, disclosureState, disclosureSubject, engagementEventFields, engagementStage, linkFields, pricing } from "./lib/engineeringOs/engagements/shapes";
 import { workTicketValidator } from "./lib/engineeringOs/tickets";
 import { engagementValidator, fixtureKeyValidator } from "./lib/engineeringOs/fixtures";
 import { factSourceType, factStatus, feedbackKind } from "./lib/factShapes";
@@ -325,9 +326,87 @@ export default defineSchema({
     operationId: v.string(),
     requestDigest: v.string(),
     receipt: v.string(),
+    ...engagementEventFields,
   })
     .index("by_workspace", ["workspaceId", "at"])
+    .index("by_engagement", ["workspaceId", "engagementId", "at"])
     .index("by_operation", ["workspaceId", "actor", "operationId"]),
+
+  /**
+   * One piece of work agreed with one client (docs/engineering-os/engagements.md). A client may have several. It is not a
+   * research project: `projectId` elsewhere never means this. Nobody but the people who may see the client may see it.
+   */
+  engagements: defineTable({
+    workspaceId: v.id("workspaces"),
+    clientId: v.id("clients"),
+    title: v.string(),
+    objective: v.string(),
+    /** Who answers for it. The name gives no access. */
+    ownerMemberId: v.id("members"),
+    stage: engagementStage,
+    archivedFrom: v.optional(engagementStage),
+    nextDecision: v.string(),
+    /** YYYY-MM-DD. Missing means nobody has set one. */
+    targetDate: v.optional(v.string()),
+    pricing: v.optional(pricing),
+    revision: v.number(),
+    createdBy: v.string(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  }).index("by_client", ["workspaceId", "clientId", "createdAt"]),
+
+  /** A pointer from an engagement to a record that already exists. Ending it keeps the row and never touches the record. */
+  engagementLinks: defineTable({ workspaceId: v.id("workspaces"), clientId: v.id("clients"), engagementId: v.id("engagements"), ...linkFields })
+    .index("by_engagement", ["workspaceId", "engagementId", "state", "addedAt"])
+    .index("by_ref", ["workspaceId", "kind", "ref"]),
+
+  engagementMilestones: defineTable({
+    workspaceId: v.id("workspaces"),
+    clientId: v.id("clients"),
+    engagementId: v.id("engagements"),
+    title: v.string(),
+    deliverable: v.string(),
+    ownerMemberId: v.id("members"),
+    due: v.optional(v.string()),
+    /** Waiting on someone or on another milestone is worked out, not stored. */
+    status: v.union(v.literal("open"), v.literal("accepted")),
+    blocker: v.optional(blocker),
+    dependsOn: v.array(v.id("engagementMilestones")),
+    criteria: v.array(criterion),
+    acceptances: v.array(acceptance),
+    revision: v.number(),
+    createdBy: v.string(),
+    createdAt: v.number(),
+  }).index("by_engagement", ["workspaceId", "engagementId", "createdAt"]),
+
+  /** A file kept for one engagement. Its storage id never leaves the server (convex/engagementFiles.ts). */
+  engagementFiles: defineTable({
+    workspaceId: v.id("workspaces"),
+    clientId: v.id("clients"),
+    engagementId: v.id("engagements"),
+    name: v.string(),
+    type: v.string(),
+    bytes: v.number(),
+    storageId: v.id("_storage"),
+    addedBy: v.string(),
+    createdAt: v.number(),
+  }).index("by_engagement", ["workspaceId", "engagementId", "createdAt"]),
+
+  /** One line a client could be shown, in the words a person approved. It shows nothing until then, or once what is behind it changes. */
+  engagementDisclosures: defineTable({
+    workspaceId: v.id("workspaces"),
+    clientId: v.id("clients"),
+    engagementId: v.id("engagements"),
+    subject: disclosureSubject,
+    words: v.string(),
+    /** What was behind it when it was asked for. */
+    digest: v.string(),
+    state: disclosureState,
+    askedBy: v.string(),
+    askedAt: v.number(),
+    decidedBy: v.optional(v.string()),
+    decidedAt: v.optional(v.number()),
+  }).index("by_engagement", ["workspaceId", "engagementId", "askedAt"]),
 
   /** What a synthetic client said and sent, one row per revision. A change adds a row; none is ever edited. */
   engineeringOsSources: defineTable({ workspaceId: v.id("workspaces"), clientId: v.id("clients"), fixtureId: v.id("engineeringOsFixtures"), ...sourceFields, createdAt: v.number() }).index("by_key", ["workspaceId", "clientId", "key", "revision"]),
@@ -335,7 +414,8 @@ export default defineSchema({
   /** One revision of a plan Director proposed. Never edited, and it starts nothing: a run is the decision to. */
   engineeringOsPlans: defineTable({ workspaceId: v.id("workspaces"), clientId: v.id("clients"), fixtureId: v.id("engineeringOsFixtures"), ...planFields, createdAt: v.number() })
     .index("by_workspace", ["workspaceId", "createdAt"])
-    .index("by_plan", ["workspaceId", "planId", "revision"]),
+    .index("by_plan", ["workspaceId", "planId", "revision"])
+    .index("by_engagement", ["workspaceId", "engagementId", "createdAt"]),
 
   /**
    * A person's decision to try one plan revision, at most once, and where each step stands. Steps and units are in this one

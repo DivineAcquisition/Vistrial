@@ -23,11 +23,11 @@ import { PlanScreen, type Act } from "./view";
 import { STATUS, why, type Desk, type PlanView } from "./words";
 
 /** Asks for a plan. Null when the person is on their way to it, or why there is none. */
-function usePropose(workspaceId: Id<"workspaces">, revises?: string) {
+export function usePropose(workspaceId: Id<"workspaces">, { revises, engagementId }: { revises?: string; engagementId?: string } = {}) {
   const router = useRouter();
   const propose = useMutation(api.engineeringOsDirector.propose);
   return async (request: PlanRequest): Promise<string | null> => {
-    const result = await propose({ workspaceId, operationId: newId(), ...request, ...(revises ? { revises: { planRow: revises } } : {}) });
+    const result = await propose({ workspaceId, operationId: newId(), ...request, ...(revises ? { revises: { planRow: revises } } : {}), ...(engagementId ? { engagementId } : {}) });
     if (result.outcome === "proposed") {
       router.push(planPath(result.planRow));
       return null;
@@ -75,7 +75,7 @@ export function DeskView({ desk, onSubmit }: { desk: Desk | undefined; onSubmit:
                     Discovery call: {row.client}
                   </Link>
                   <span className="text-[13px] text-muted-foreground tabular-nums">
-                    Version {row.revision}, {moment(row.at)}
+                    {row.engagement ? `${row.engagement}. ` : ""}Version {row.revision}, {moment(row.at)}
                   </span>
                 </span>
                 <StatusBadge {...STATUS[row.status]} />
@@ -153,7 +153,7 @@ function LivePlan({ planRow, onRetry }: { planRow: string; onRetry: () => void }
 
 function Revise({ workspaceId, plan, onDone }: { workspaceId: Id<"workspaces">; plan: PlanView; onDone: () => void }) {
   const desk = useDesk(workspaceId);
-  const propose = usePropose(workspaceId, plan.id);
+  const propose = usePropose(workspaceId, { revises: plan.id, ...(plan.engagement ? { engagementId: plan.engagement.id } : {}) });
   if (!desk || desk instanceof Error)
     return (
       <p role="status" className="text-sm text-muted-foreground">
@@ -162,7 +162,7 @@ function Revise({ workspaceId, plan, onDone }: { workspaceId: Id<"workspaces">; 
     );
   return (
     <div className="max-w-xl">
-      <PlanForm desk={desk} title="Revise the plan" action="Show me the new plan" first={{ clientId: plan.client.id, request: plan.request, ceiling: plan.ceiling, rehearse: plan.rehearse }} onSubmit={propose} onCancel={onDone} />
+      <PlanForm desk={plan.engagement ? { ...desk, clients: desk.clients.filter((row) => row.id === plan.client.id) } : desk} title="Revise the plan" action="Show me the new plan" first={{ clientId: plan.client.id, request: plan.request, ceiling: plan.ceiling, rehearse: plan.rehearse }} onSubmit={propose} onCancel={onDone} />
       <p className="mt-3 text-sm text-muted-foreground">It becomes a new version, read from the sources as they are now. This one stays as it is and does not go on.</p>
     </div>
   );

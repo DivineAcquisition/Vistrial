@@ -9,6 +9,7 @@ import { ChevronDown } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Trail } from "../library/back-link";
+import { engagementPath } from "../engagements/words";
 import { agentPath, planPath } from "../library/filters";
 import { FocusHeading, Problem } from "../library/forms";
 import { list, moment } from "../library/words";
@@ -154,6 +155,15 @@ export function PlanScreen({ data, listHref, busy, problem, statusRef, onAct, on
           <p className="text-sm text-muted-foreground tabular-nums">
             Asked by {data.requestedBy}, {moment(data.createdAt)}. Plan version {data.revision}.
           </p>
+          {data.engagement ? (
+            <p className="text-sm text-foreground">
+              Made for the engagement{" "}
+              <Link href={engagementPath(data.engagement.id, "evidence")} className="rounded-sm font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring">
+                {data.engagement.title}
+              </Link>
+              . It reads only what is linked there.
+            </p>
+          ) : null}
           {old ? (
             <p className="text-sm text-foreground">
               There is a newer version of this plan.{" "}

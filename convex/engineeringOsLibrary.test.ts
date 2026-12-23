@@ -87,7 +87,7 @@ async function world() {
     const revision = (await rows("agentLifecycles")).find((row) => row.kind === kind && row.key === key)!.revision;
     return dana.mutation(api.engineeringOsLibrary.review, { workspaceId, operationId: op(), kind, key, note: "Looked at it", expectedRevision: revision });
   };
-  const rows = <T extends "agentLifecycles" | "engineeringOsWork" | "engineeringOsTriggers" | "engineeringOsTransfers" | "engineeringOsOwners" | "engineeringOsEvents" | "engineeringOsGrants">(table: T) => t.run((ctx) => ctx.db.query(table).collect());
+  const rows = <T extends "agentLifecycles" | "engineeringOsWork" | "engineeringOsTriggers" | "engineeringOsTransfers" | "engineeringOsOwners" | "engineeringOsEvents" | "engineeringOsGrants">(table: T) => t.run(async (ctx) => (await ctx.db.query(table).collect()).filter((row) => !("engagementId" in row)));
   const enqueue = async (roleId = STRATEGIST, skillSlug = CHANNEL_SKILL, file = true) => dana.mutation(api.engineeringOsLibrary.runExample, { workspaceId, roleId, skillSlug, version: 1, file });
   const queued = async (roleId?: string, skillSlug?: string, file?: boolean) => {
     const made = await enqueue(roleId, skillSlug, file);
@@ -716,8 +716,8 @@ describe("the library", () => {
     const look = { target: LOCAL, fixture: "meridian" as const };
     const shown = await w.t.mutation(internal.engineeringOsFixtures.reset, look);
     if (shown.state !== "preview") throw new Error(JSON.stringify(shown));
-    expect(shown.confirmation).not.toBe("remove 29 meridian records");
-    expect(await w.t.mutation(internal.engineeringOsFixtures.reset, { ...look, confirm: "remove 29 meridian records" })).toMatchObject({ state: "refused" });
+    expect(shown.confirmation).not.toBe("remove 59 meridian records");
+    expect(await w.t.mutation(internal.engineeringOsFixtures.reset, { ...look, confirm: "remove 59 meridian records" })).toMatchObject({ state: "refused" });
     expect(await w.t.mutation(internal.engineeringOsFixtures.reset, { ...look, confirm: shown.confirmation })).toMatchObject({ state: "removed" });
     for (const table of ["engineeringOsWork", "engineeringOsGrants", "engineeringOsTransfers", "engineeringOsOwners", "engineeringOsEvents"] as const) expect((await w.rows(table)).filter((row) => row.workspaceId === w.workspaceId), table).toEqual([]);
     expect((await w.rows("engineeringOsGrants")).filter((row) => row.workspaceId === w.harborline && !isSimulated(row.skillSlug))).toHaveLength(3);

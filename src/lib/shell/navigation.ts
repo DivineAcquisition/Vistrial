@@ -8,6 +8,7 @@ import type { RailAgent } from "@/lib/shell/rail";
 
 /** Engineering OS is on the team's address (admin.vistrial.io), so nothing of it is in the app's list below. */
 export const ENGINEERING_OS_PATH = "/admin/os";
+export const ENGAGEMENTS_PATH = `${ENGINEERING_OS_PATH}/engagements`;
 export const LIBRARY_PATH = `${ENGINEERING_OS_PATH}/library`;
 
 export type NavIcon = "dashboard" | "briefing" | "tasks" | "calendar" | "library" | "clients" | "settings" | "billing" | "usage" | "customers" | "chats" | "engagement" | "sessions" | "evidence" | "reports" | "runs";
@@ -101,7 +102,7 @@ export function navigation({ agents, counts = {} }: NavInput): NavGroup[] {
 /** Engineering OS, on admin.vistrial.io. Later phases add their pages here, each when it works. */
 export function osNavigation(): NavGroup[] {
   return [
-    { id: "consulting", label: "Consulting", items: [{ id: "engagement", label: "Example engagement", href: ENGINEERING_OS_PATH, icon: "engagement", exact: true }] },
+    { id: "consulting", label: "Consulting", items: [{ id: "engagements", label: "Engagements", href: ENGAGEMENTS_PATH, icon: "clients" }, { id: "engagement", label: "Example engagement", href: ENGINEERING_OS_PATH, icon: "engagement", exact: true }] },
     { id: "management", label: "Management", items: [{ id: "library", label: "Agents & Skills", href: LIBRARY_PATH, icon: "library" }] },
   ];
 }

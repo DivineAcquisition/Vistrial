@@ -16,7 +16,7 @@ import { workerFor } from "./simulation";
 type Ctx = Pick<QueryCtx | MutationCtx, "db">;
 type Plan = Doc<"engineeringOsPlans">;
 
-export type PlanStop = Denial | "grant_replaced" | "plan_superseded" | "plan_changed" | "invalid_plan" | "source_changed" | "source_missing";
+export type PlanStop = Denial | "grant_replaced" | "plan_superseded" | "plan_changed" | "invalid_plan" | "source_changed" | "source_missing" | "engagement_closed";
 export type StepStop = "unknown_handler" | "grant_missing" | "grant_disabled" | "work_out_of_date" | "approval_missing" | "approval_denied" | "approval_expired" | NonNullable<Awaited<ReturnType<typeof lifecycleReason>>>;
 
 /** These pass by themselves or by asking for access again, so the run waits for a person instead of losing a step. */
@@ -25,7 +25,7 @@ export const mayPass = (reason: string) => PASSING.has(reason);
 
 /** Everything a decision to start is a decision on. */
 export const digestOfPlan = (plan: Omit<Plan, "_id" | "_creationTime" | "digest" | "createdAt">) =>
-  digestOf({ workspaceId: plan.workspaceId, clientId: plan.clientId, planId: plan.planId, revision: plan.revision, request: plan.request, goal: plan.goal, planner: plan.planner, mode: plan.mode, sources: plan.sources, steps: plan.steps, ceiling: plan.ceiling, rehearse: plan.rehearse });
+  digestOf({ workspaceId: plan.workspaceId, clientId: plan.clientId, engagementId: plan.engagementId, planId: plan.planId, revision: plan.revision, request: plan.request, goal: plan.goal, planner: plan.planner, mode: plan.mode, sources: plan.sources, steps: plan.steps, ceiling: plan.ceiling, rehearse: plan.rehearse });
 
 const sourceRows = (ctx: Ctx, scope: Pick<Plan, "workspaceId" | "clientId">, key?: string) =>
   ctx.db.query("engineeringOsSources").withIndex("by_key", (q) => (key === undefined ? q.eq("workspaceId", scope.workspaceId).eq("clientId", scope.clientId) : q.eq("workspaceId", scope.workspaceId).eq("clientId", scope.clientId).eq("key", key)));
@@ -60,6 +60,10 @@ export async function planStop(ctx: Ctx, plan: Plan, userId: string, grantId?: I
   if (latest?._id !== plan._id) return "plan_superseded";
   if ((await digestOfPlan(plan)) !== plan.digest) return "plan_changed";
   if (planProblems(plan).length) return "invalid_plan";
+  if (plan.engagementId) {
+    const engagement = await ctx.db.get(plan.engagementId);
+    if (!engagement || engagement.workspaceId !== plan.workspaceId || engagement.clientId !== plan.clientId || engagement.stage === "archived" || engagement.stage === "completed") return "engagement_closed";
+  }
   return (await changedSources(ctx, plan)).length ? "source_changed" : null;
 }
 

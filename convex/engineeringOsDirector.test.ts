@@ -180,7 +180,7 @@ describe("Meridian Advisory, from the request to the brief", () => {
 
     // It wrote its own records, the events of three decisions and their audit rows, and nothing else in any table.
     expect(touched(before, await everything(w))).toEqual(["auditLog", "engineeringOsAttempts", "engineeringOsEvents", "engineeringOsPlans", "engineeringOsRuns"]);
-    expect((await w.rows("engineeringOsEvents")).map((row) => row.action)).toEqual(["planProposed", "runStarted", "stepRetried"]);
+    expect((await w.rows("engineeringOsEvents")).filter((row) => !row.engagementId).map((row) => row.action)).toEqual(["planProposed", "runStarted", "stepRetried"]);
   });
 
   it("writes the brief from the sources, with a place behind every finding", async () => {

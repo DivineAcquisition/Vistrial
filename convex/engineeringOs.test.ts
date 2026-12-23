@@ -162,7 +162,7 @@ describe("the flag and the environment", () => {
     for (const target of [LOCAL, PRODUCTION, DEV_DEPLOYMENT_URL]) {
       expect(await message(w.t.mutation(internal.engineeringOsFixtures.seed, { target, operator: "dana" }))).toMatch(/^Refused/);
       expect(await message(w.t.query(internal.engineeringOsFixtures.inspect, { target }))).toMatch(/^Refused/);
-      expect(await message(w.t.mutation(internal.engineeringOsFixtures.reset, { target, fixture: "meridian", confirm: "remove 29 meridian records" }))).toMatch(/^Refused/);
+      expect(await message(w.t.mutation(internal.engineeringOsFixtures.reset, { target, fixture: "meridian", confirm: "remove 59 meridian records" }))).toMatch(/^Refused/);
     }
     expect(await everything(w.t)).toEqual(before);
   });
@@ -405,11 +405,11 @@ describe("seeding and resetting", () => {
 
   it("seeds the same counts however often it is run", async () => {
     const w = await world();
-    expect(w.seeded).toMatchObject({ state: "seeded", fixtures: [{ fixture: "meridian", records: 29 }, { fixture: "harborline", records: 20 }] });
+    expect(w.seeded).toMatchObject({ state: "seeded", fixtures: [{ fixture: "meridian", records: 59 }, { fixture: "harborline", records: 23 }] });
     const before = await everything(w.t);
     expect(await seed(w.t)).toEqual({ ...w.seeded, state: "unchanged" });
     expect(await everything(w.t)).toEqual(before);
-    expect((await inspect(w.t)).fixtures).toMatchObject([{ present: true, records: 29, problems: [], history: 2 }, { present: true, records: 20, problems: [], history: 0 }]);
+    expect((await inspect(w.t)).fixtures).toMatchObject([{ present: true, records: 59, problems: [], history: 2 }, { present: true, records: 23, problems: [], history: 0 }]);
   });
 
   it("previews first, then removes exactly the previewed rows, and nothing the second time", async () => {
@@ -423,22 +423,22 @@ describe("seeding and resetting", () => {
     await w.dana.mutation(api.engineeringOs.markReviewed, { workspaceId: w.meridian, fixtureId: w.example });
     const before = await everything(w.t);
     const preview = await reset(w.t, "meridian");
-    expect(preview).toMatchObject({ state: "preview", removed: 0, confirmation: "remove 29 meridian records" });
+    expect(preview).toMatchObject({ state: "preview", removed: 0, confirmation: "remove 59 meridian records" });
     expect(await everything(w.t)).toEqual(before);
-    for (const wrong of ["", "yes", "remove 20 harborline records", "remove 29 meridian records "]) expect(await reset(w.t, "meridian", wrong)).toMatchObject({ state: "refused", removed: 0 });
+    for (const wrong of ["", "yes", "remove 23 harborline records", "remove 59 meridian records "]) expect(await reset(w.t, "meridian", wrong)).toMatchObject({ state: "refused", removed: 0 });
     expect(await everything(w.t)).toEqual(before);
 
     const listed = (preview as { wouldRemove: { table: string; id: string }[] }).wouldRemove;
-    expect(await reset(w.t, "meridian", "remove 29 meridian records")).toMatchObject({ state: "removed", removed: 29 });
+    expect(await reset(w.t, "meridian", "remove 59 meridian records")).toMatchObject({ state: "removed", removed: 59 });
     const after = await everything(w.t);
     const gone = Object.keys(before).flatMap((table) => before[table].filter((row) => !after[table].includes(row)).map((row) => (JSON.parse(row) as { _id: string })._id));
     expect(gone.sort()).toEqual(listed.map((entry) => entry.id).sort());
-    expect(await reset(w.t, "meridian", "remove 29 meridian records")).toEqual({ state: "nothing", removed: 0 });
+    expect(await reset(w.t, "meridian", "remove 59 meridian records")).toEqual({ state: "nothing", removed: 0 });
     expect(await w.t.run(async (ctx) => [await ctx.db.get(sentinel.workspaceId), await ctx.db.get(sentinel.clientId)])).not.toContain(null);
     // The other fixture is a scope of its own.
     expect((await inspect(w.t)).fixtures).toMatchObject([{ fixture: "meridian", present: false }, { fixture: "harborline", present: true, problems: [] }]);
     expect(await message(seed(w.t))).toContain("only one of the two");
-    await reset(w.t, "harborline", "remove 20 harborline records");
+    await reset(w.t, "harborline", "remove 23 harborline records");
     expect((await seed(w.t)).state).toBe("seeded");
   });
 
@@ -454,7 +454,7 @@ describe("seeding and resetting", () => {
       const w = await world();
       await change(w);
       const before = await everything(w.t);
-      const result = await reset(w.t, "meridian", "remove 29 meridian records");
+      const result = await reset(w.t, "meridian", "remove 59 meridian records");
       expect(result).toMatchObject({ state: "refused", removed: 0 });
       expect((result as { problems: string[] }).problems.join(" ")).toMatch(words);
       expect(await everything(w.t)).toEqual(before);
@@ -536,7 +536,7 @@ describe("nothing leaves a synthetic workspace", () => {
       const said = await message(fn._handler!(ctx, { workspaceId: w.meridian }));
       if (said !== SYNTHETIC_WORDS) open.push(name);
     }
-    expect(open.filter((name) => !PERSONAL.has(name)).sort()).toEqual(["engineeringOs:markReviewed", ...["cancel", "pause", "propose", "resume", "retry", "start"].map((name) => `engineeringOsDirector:${name}`), ...["approve", "cancel", "changeState", "compare", "endUse", "reverse", "review", "runExample", "start"].map((name) => `engineeringOsLibrary:${name}`)]);
+    expect(open.filter((name) => !PERSONAL.has(name)).sort()).toEqual([...["add", "read"].map((name) => `engagementFiles:${name}`), ...["acceptMilestone", "askDisclosure", "create", "decideDisclosure", "link", "move", "reopenMilestone", "reviewCriterion", "saveMilestone", "setBlocker", "setPricing", "unlink", "update"].map((name) => `engagements:${name}`), "engineeringOs:markReviewed", ...["cancel", "pause", "propose", "resume", "retry", "start"].map((name) => `engineeringOsDirector:${name}`), ...["approve", "cancel", "changeState", "compare", "endUse", "reverse", "review", "runExample", "start"].map((name) => `engineeringOsLibrary:${name}`)]);
   });
 
   it("is left alone by every scheduled job, and no agent can be started in it", async () => {
@@ -567,7 +567,7 @@ describe("nothing leaves a synthetic workspace", () => {
     const people = await w.t.run(async (ctx) => [...(await ctx.db.query("members").collect()), ...(await ctx.db.query("accountMembers").collect())]);
     const synthetic = await w.t.run(async (ctx) => (await ctx.db.query("workspaces").collect()).filter((row) => row.synthetic).map((row) => [row._id, row.accountId]).flat());
     const planted = people.filter((row) => synthetic.includes("workspaceId" in row ? row.workspaceId : row.accountId));
-    expect(planted).toHaveLength(6);
+    expect(planted).toHaveLength(8);
     for (const row of planted) expect([row.role, row.email]).toEqual(["member", undefined]);
     expect(HARBORLINE_PERSON).toMatch(/^engineering-os-fixture\|/);
   });

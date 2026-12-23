@@ -22,6 +22,9 @@ export const sourceFields = { key: v.string(), revision: v.number(), kind: sourc
 export const sourceValidator = v.object(sourceFields);
 export type Source = Infer<typeof sourceValidator>;
 
+/** What makes two reports the same one: who, when and what it says. Never its name. */
+export const reportPrint = (source: Pick<Source, "parts">) => ["lead", "period", "body"].map((id) => (source.parts.find((part) => part.id === id)?.text ?? "").toLowerCase().replace(/\s+/g, " ").trim()).join("|");
+
 export const planStep = v.object({
   key: v.string(),
   title: v.string(),
@@ -43,6 +46,8 @@ export const planStep = v.object({
 export type PlanStep = Infer<typeof planStep>;
 
 export const planFields = {
+  /** The engagement it was asked for in. Missing on one made for the client as a whole. */
+  engagementId: v.optional(v.id("engagements")),
   /** The same for every revision of one plan. */
   planId: v.string(),
   revision: v.number(),

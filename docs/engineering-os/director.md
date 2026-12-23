@@ -102,10 +102,11 @@ Without a browser: `npx vitest run convex/engineeringOsDirector.test.ts`.
 
 | Works | Pretend | Not built |
 |---|---|---|
-| Plans, revisions, checks, claims, retry, pause, cancel, recovery, the ledger, evidence links, access | The workers, the units, the sources, the practised failure | A model planner; any role doing this for real; reading a transcript (Phase 09); the client engagement (Phase 08) |
+| Plans, revisions, checks, claims, retry, pause, cancel, recovery, the ledger, evidence links, access | The workers, the units, the sources, the practised failure | A model planner; any role doing this for real; reading a transcript (Phase 09) |
 
 ## 8. Gaps
 
+- Asked for inside an engagement, a plan reads only what is linked there, and its brief is filed there (`engagements.md`)
 - One template. Anything but a discovery call is refused
 - Ending a pretend skill's grant has no button. Archiving the agent does, and stops it
 - Nothing on a screen asks for a step's approval, because no step in the template needs one. The check is tested

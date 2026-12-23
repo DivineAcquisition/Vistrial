@@ -55,6 +55,7 @@ export const taskProposer: SkillModule = {
   slug: SKILL_SLUG,
   agentSlug: "growth-architect",
   name: "Task proposer",
+  version: 1,
   devOnly: false,
   tools: ["tp.read", "tp.save"],
   async nextStep({ db, run, steps }) {

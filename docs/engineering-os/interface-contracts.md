@@ -53,6 +53,9 @@ const seeded: Provenance = { source: "synthetic", ref: "eos-fixture:v1", at: 0 }
 
 ## 1. AgentSummary
 
+**As built in Phase 04** (`registry.md`): status is `active` or `planned`, the first group is `coordination`, ids are the
+existing slugs where there is one, and a binding has a `basis` (owner, shared, proposed). Counts and archiving come later.
+
 ```ts
 /** One role as a screen shows it. `status` is worked out from its bindings, never typed in. */
 export type AgentSummary = {
@@ -88,7 +91,7 @@ A Viewer sees the summary, with counts only for clients they may see.
 export type SkillBinding = {
   roleId: string;
   skillSlug: SkillModule["slug"];
-  /** Missing on runs from before versions existed: those read as version 1. */
+  /** Always exact. A run from before versions has none, and is shown without one. */
   version: number;
   state: "active" | "archived";
   tools: SkillModule["tools"];

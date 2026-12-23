@@ -185,3 +185,71 @@ Asked for by the owner: fix what stops the recent work from going out. Not a num
 - G3, the rest of G7, and G8 are features of Phases 14, 19 and 04.
 
 **Data.** Two optional fields, no migration. **Rollback:** revert the commit.
+
+## Phase 04: role registry and versioned skill permissions
+
+**Status: ready**, in isolation. Fourteen roles are registered. Two of them run, in ordinary organizations, exactly as
+before. No agent was switched on. Full record: `registry.md`.
+
+**Added**
+
+- `convex/lib/engineeringOs/`: `registry.ts`, `contracts.ts`, `plannedContracts.ts`, `advisorContracts.ts`,
+  `eligibility.ts`, `validate.ts`
+- Two guarded queries in `convex/engineeringOs.ts`: `registry` and `eligibility`. No new mutation or action
+- Table `engineeringOsGrants` and optional field `agentRuns.skillVersion`
+- A Roles section on the Engineering OS page (`src/components/engineering-os/roles.tsx`)
+- `convex/engineeringOsRegistry.test.ts`, `convex/loadOrder.test.ts`
+
+**Changed in the ordinary product**
+
+- Every skill module has `version: 1`, and a new run keeps it. Prompts, steps and tools are untouched.
+- An open run stops, with a plain message, if its version is gone. It cannot happen until a version is raised.
+- `convex/runs.ts` reads its table of tools when a tool runs, not when the file loads (below).
+
+**What the checks found and fixed**
+
+- **A hidden import cycle, older than this phase.** The skills and `runs.ts` import each other. If the skills load
+  first, `runs.ts` was missing tools, silently in Convex's bundle and as a crash in Next.js. Today's functions load in
+  the safe order, so no live fault is known. The first version of its test passed on the broken code too; the test now
+  in place was seen to fail on it.
+- The check could have said yes to a real skill shared with another role in a synthetic workspace. The run path would
+  still have refused. Closed before anything used it.
+
+**The nine checks asked for**, all in `engineeringOsRegistry.test.ts` unless named:
+
+| | Result |
+|---|---|
+| 1. Off: nothing changes | Pass, with `engineeringOs.baseline.test.ts`: 7 agents, 4 departments, planning, call review, proposal approval |
+| 2. On: 14 unique roles, no id lost | Pass |
+| 3. Seed twice, and three at once | Pass: same ids, switches and `firstOnAt`; 2 grants a workspace |
+| 4. Rows from before | Pass: an old agent row and a historical run still open, with no version invented |
+| 5. Bad requests fail closed | Pass: 14 unsound registries, 11 bad requests, 3 that may be asked for but not run |
+| 6. One shared skill, one binding off | Pass, both ways round |
+| 7. Other workspace or client, revoked person, switch off | Pass |
+| 8. Approval of version 1 for version 2; retry after revocation; Advisor | Pass: all refused, all six reserved |
+| 9. No outside effects; no list limits | Pass: every test fails on any network call; 300 extra rows change nothing |
+
+**Commands and results**
+
+| Command | Result |
+|---|---|
+| `npx vitest run` (in two halves) | 164 files, 1,358 tests, all pass. Before: 162 and 1,296 |
+| `npm run lint` | 0 errors, 11 warnings, as before |
+| `npm run typecheck` | Pass |
+| `npm run build` | Pass |
+| `npm run assert:no-secrets` | Pass, 262 files |
+
+**Checked by hand**, on a Convex backend running only on this machine: fixtures seeded in Phase 03 were refused, reset
+and seeded again; the page drew 14 roles from live queries, opened by keyboard, and cleared when the workspace changed.
+Its story was looked at at 390 and 1440, light and dark, with no sideways scrolling. Generated types came from that
+backend; nothing was deployed.
+
+**Blocked or pending**
+
+- Clerk sign-in on the shared development deployment still needs a person (`isolation.md`, section 5).
+- Selestial: nothing was taken in this phase.
+
+**Rollback.** Before a deployment, revert the commit. After one, keep the two schema additions (`registry.md`, section
+10). The same is true of the optional fields added in "Fixes after Phase 03".
+
+**Next: Phase 05**, only when asked. It needs one decision first: whether Marketer becomes Creator.

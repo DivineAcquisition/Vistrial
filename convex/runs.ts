@@ -49,7 +49,9 @@ import { runChanged } from "./lib/briefing";
 const OPEN = new Set(["queued", "running", "waiting"]);
 
 /** Every skill's code-only tools, by slug. */
-const MUTATION_TOOLS = { ...MI_TOOLS, ...OFFER_TOOLS, ...GD_MUTATION_TOOLS, ...CREATIVE_TOOLS, ...LP_MUTATION_TOOLS, ...LPB_MUTATION_TOOLS, ...PROPOSER_TOOLS, ...TREND_TOOLS, ...PF_MUTATION_TOOLS, ...PBS_MUTATION_TOOLS, ...DBR_MUTATION_TOOLS , ...FU_MUTATION_TOOLS, ...CR_MUTATION_TOOLS, ...OBP_MUTATION_TOOLS, ...PA_MUTATION_TOOLS };
+// Read when a tool runs, not when this file loads: the skills import this file too, and whichever loads first would
+// otherwise find some of these not there yet.
+export const mutationTools = () => ({ ...MI_TOOLS, ...OFFER_TOOLS, ...GD_MUTATION_TOOLS, ...CREATIVE_TOOLS, ...LP_MUTATION_TOOLS, ...LPB_MUTATION_TOOLS, ...PROPOSER_TOOLS, ...TREND_TOOLS, ...PF_MUTATION_TOOLS, ...PBS_MUTATION_TOOLS, ...DBR_MUTATION_TOOLS , ...FU_MUTATION_TOOLS, ...CR_MUTATION_TOOLS, ...OBP_MUTATION_TOOLS, ...PA_MUTATION_TOOLS });
 
 type StopReason = "cap" | "error" | "cancelled" | "halted" | "done";
 
@@ -404,6 +406,7 @@ export async function startRunFor(
     workspaceId: workspaceId,
     agentSlug: args.agentSlug,
     skillSlug: args.skillSlug,
+    skillVersion: skill.version,
     status: blocked ? "stopped" : "queued",
     startedBy: userId,
     inputRef: project?._id ?? inputRef ?? args.skillSlug,
@@ -547,6 +550,11 @@ export const prepare = internalMutation({
     const skill = skillFor(run.skillSlug);
     if (!skill) {
       await recordFailure(ctx, run, index, idempotencyKey, "skill_unavailable", "tool");
+      return { done: true as const };
+    }
+    // A run finishes on the version it started on. When that version is gone it stops, rather than carry on under another.
+    if (run.skillVersion !== undefined && run.skillVersion !== skill.version) {
+      await recordFailure(ctx, run, index, idempotencyKey, "skill_version_changed", "tool");
       return { done: true as const };
     }
     const next = await skill.nextStep({
@@ -784,7 +792,7 @@ export const commitTool = internalMutation({
     const steps = await stepCount(ctx, run);
 
     const phase = args.phase ? { phase: args.phase } : {};
-    const handler = MUTATION_TOOLS[args.toolSlug];
+    const handler = mutationTools()[args.toolSlug];
     if (handler) {
       // A code-only tool: it reads and writes the database, never the network or a model.
       const outcome = await handler(ctx, run, [...steps].sort((a, b) => a.index - b.index));

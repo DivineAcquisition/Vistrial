@@ -112,6 +112,7 @@ export const WORKSPACE_TABLES: readonly (readonly [table: TableNames, index: str
   ["dealmakerPauses", "by_workspace_contact"],
   ["playbookLessons", "by_workspace_client"],
   ["engineeringOsFixtures", "by_workspace"],
+  ["engineeringOsGrants", "by_binding"],
 ];
 
 /** No index starts with their workspace. Each belongs to a row of a table above, or is a sign-in state that expires. */

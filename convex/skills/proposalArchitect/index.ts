@@ -52,6 +52,7 @@ export const proposalArchitect: SkillModule = {
   slug: SKILL_SLUG,
   agentSlug: AGENT_SLUG,
   name: "Proposal Architect",
+  version: 1,
   devOnly: false,
   needsProject: true,
   reserveCents: 30,

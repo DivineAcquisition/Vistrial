@@ -8,6 +8,7 @@ import { useWorkspaceShell } from "@/components/shell/shell-context";
 import { describeError } from "@/lib/errors/user-error";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
+import type { RoleList } from "./roles";
 import { EngineeringOsView, type Overview } from "./view";
 
 /** How long to wait for a backend that never connected before saying so. */
@@ -40,8 +41,10 @@ function usePast(at: number | null): boolean {
 export function LiveScreen({ workspaceId }: { workspaceId: Id<"workspaces"> }) {
   // useQueries hands a refusal back as a value, so access that ends while the page is open clears it at once.
   // It needs the same object from one render to the next.
-  const queries = useMemo(() => ({ overview: { query: api.engineeringOs.overview, args: { workspaceId } } }), [workspaceId]);
-  const result: Overview | Error | undefined = useQueries(queries).overview;
+  const queries = useMemo(() => ({ overview: { query: api.engineeringOs.overview, args: { workspaceId } }, registry: { query: api.engineeringOs.registry, args: { workspaceId } } }), [workspaceId]);
+  const answers = useQueries(queries);
+  const result: Overview | Error | undefined = answers.overview;
+  const registry: RoleList | Error | undefined = answers.registry;
   const markReviewed = useMutation(api.engineeringOs.markReviewed);
   const connection = useConvexConnectionState();
   const [openedAt] = useState(() => Date.now());
@@ -58,6 +61,7 @@ export function LiveScreen({ workspaceId }: { workspaceId: Id<"workspaces"> }) {
       state={{
         kind: "ready",
         data,
+        roles: registry instanceof Error ? "failed" : (registry?.roles ?? null),
         saving,
         problem,
         onReview: (fixtureId) => {

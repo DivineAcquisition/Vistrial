@@ -17,6 +17,7 @@ import { writeAudit } from "./lib/audit";
 import { HISTORY_TABLES, WORKSPACE_TABLES } from "./lib/engineeringOs/dependents";
 import { backendEnvironment } from "./lib/engineeringOs/environment";
 import { FIXTURES, FIXTURE_KEYS, FIXTURE_VERSION, HARBORLINE_PERSON, fixtureKeyValidator, type FixtureKey } from "./lib/engineeringOs/fixtures";
+import { SEEDED_GRANTS } from "./lib/engineeringOs/registry";
 import { userError } from "./lib/errors";
 
 type Entry = { table: string; id: string };
@@ -107,6 +108,9 @@ async function plant(ctx: MutationCtx, key: FixtureKey, people: Person[]) {
   }
   const id = await ctx.db.insert("engineeringOsFixtures", { workspaceId, clientId, fixture: key, version: FIXTURE_VERSION, engagement: fixture.engagement, manifest: [], createdAt: now });
   await add("engineeringOsFixtures", id);
+  for (const binding of SEEDED_GRANTS) {
+    await add("engineeringOsGrants", await ctx.db.insert("engineeringOsGrants", { workspaceId, roleId: binding.roleId, skillSlug: binding.skillSlug, version: binding.version, state: "enabled", changedBy: "engineeringOs", changedAt: now }));
+  }
   await ctx.db.patch(id, { manifest });
   return { fixture: key, workspaceId, records: manifest.length };
 }

@@ -159,6 +159,21 @@ export default defineSchema({
     .index("by_workspace", ["workspaceId"])
     .index("by_fixture", ["fixture"]),
 
+  /**
+   * Whether one role may use one version of one skill in one synthetic workspace. The code says which bindings can
+   * exist at all (convex/lib/engineeringOs/registry.ts); a row for any other means nothing. It holds no tools and no
+   * permissions, so storing a row can never widen what the code allows.
+   */
+  engineeringOsGrants: defineTable({
+    workspaceId: v.id("workspaces"),
+    roleId: v.string(),
+    skillSlug: v.string(),
+    version: v.number(),
+    state: v.union(v.literal("enabled"), v.literal("disabled")),
+    changedBy: v.string(),
+    changedAt: v.number(),
+  }).index("by_binding", ["workspaceId", "roleId", "skillSlug", "version"]),
+
   /** A Member or Viewer may see this client. Owners and Admins see every client and need no row. */
   clientAssignments: defineTable({
     workspaceId: v.id("workspaces"),
@@ -922,6 +937,8 @@ export default defineSchema({
     needsInputReason: v.optional(v.literal("timedOut")),
     startedBy: v.string(),
     inputRef: v.string(),
+    /** The skill's version when the run started (skills/types.ts). Missing on runs from before versions: theirs is not known. */
+    skillVersion: v.optional(v.number()),
     /**
      * What a person said about the client this run is for, by question key. Kept on the run: it is about the
      * client, so it never becomes a fact about the organization. Only on runs with a `clientId`.

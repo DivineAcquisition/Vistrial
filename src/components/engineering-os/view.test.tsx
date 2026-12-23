@@ -1,12 +1,12 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { storyExample } from "@/app/dev/engineering-os/example";
+import { storyExample, storyRoles } from "@/app/dev/engineering-os/example";
 import { EngineeringOsStory } from "@/app/dev/engineering-os/story";
 import { EngineeringOsEntry, EngineeringOsProvider } from "./entry";
 import type { Id } from "../../../convex/_generated/dataModel";
 
-const page = (state: string) => renderToStaticMarkup(<EngineeringOsStory example={storyExample()} state={state} theme="light" />);
+const page = (state: string) => renderToStaticMarkup(<EngineeringOsStory example={storyExample()} roles={storyRoles()} state={state} theme="light" />);
 
 describe("the Engineering OS page", () => {
   it("says it is synthetic, that the source is unknown and that no saving was measured", () => {
@@ -18,6 +18,17 @@ describe("the Engineering OS page", () => {
     expect(page("reader")).not.toContain("<button");
     expect(page("reviewed")).not.toContain("<button");
     expect(page("reviewed")).toContain("Reviewed by you");
+  });
+
+  it("lists the 14 roles once each, two of them active, with nothing to press", () => {
+    const html = page("reader");
+    const names = storyRoles().map((role) => role.name);
+    expect(names).toHaveLength(14);
+    expect(new Set(names).size).toBe(14);
+    expect(html.match(/<summary/g)).toHaveLength(14);
+    expect(html).toContain("2 of 14 are agents that run today");
+    for (const words of ["Coordination", "Consulting", "Not built yet", "Proposed. Not allowed yet", "Example, allowed here"]) expect(html).toContain(words);
+    for (const state of ["loading", "denied", "unavailable"]) expect(page(state), state).not.toContain("<summary");
   });
 
   it("shows nothing of the example while it loads, is refused or cannot be reached", () => {

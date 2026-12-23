@@ -56,6 +56,7 @@ export const playbookStudy: SkillModule = {
   slug: SKILL_SLUG,
   agentSlug: AGENT_SLUG,
   name: "Playbook study",
+  version: 1,
   devOnly: false,
   tools: ["pbs.read", "pbs.gather", "pbs.check", "pbs.save"],
   async nextStep({ db, run, steps }) {

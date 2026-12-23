@@ -11,7 +11,9 @@ import { hasSecondFactor } from "./lib/access";
 import { writeAudit } from "./lib/audit";
 import { workspaceMutation, workspaceQuery, type MemberAccess } from "./lib/builders";
 import { engineeringOsDecision, type EngineeringOsAction } from "./lib/engineeringOs/access";
+import { eligibilityOf, standingOf } from "./lib/engineeringOs/eligibility";
 import { capacityTargetCents } from "./lib/engineeringOs/fixtures";
+import { REGISTRY, findContract, roleStatus } from "./lib/engineeringOs/registry";
 import { notFound } from "./lib/errors";
 
 type Ctx = (QueryCtx | MutationCtx) & MemberAccess;
@@ -83,5 +85,40 @@ export const markReviewed = workspaceMutation({
     await ctx.db.patch(row._id, { reviewedAt: Date.now(), reviewedBy: ctx.identity.subject });
     await writeAudit(ctx, { workspaceId: ctx.workspaceId, actorType: "user", actorId: ctx.identity.subject, action: "engineeringOs.reviewed", subject: row._id });
     return { changed: true };
+  },
+});
+
+/**
+ * The 14 roles, each with its skills, their versions, and what stops each from running here. Metadata only: no
+ * prompt, tool list or stored setting. An operator also gets the reason code; anyone else only that it cannot run.
+ */
+export const registry = workspaceQuery({
+  args: {},
+  handler: async (ctx) => {
+    const access = await accessOf(ctx, "read");
+    if (!access) notFound();
+    const roles = [];
+    for (const role of REGISTRY.roles) {
+      const skills = [];
+      for (const binding of REGISTRY.bindings.filter((row) => row.roleId === role.id)) {
+        const contract = findContract(REGISTRY, binding.skillSlug, binding.version);
+        if (!contract.ok) continue;
+        const reason = await standingOf(ctx, ctx.workspaceId, role, binding, contract.found);
+        skills.push({ slug: binding.skillSlug, name: contract.found.name, version: binding.version, basis: binding.basis, example: contract.found.exampleOnly === true, available: reason === null, reason: access.operator ? reason : null });
+      }
+      roles.push({ id: role.id, name: role.name, group: role.group, job: role.job, limits: role.limits, phase: role.phase, status: roleStatus(REGISTRY, role), skills });
+    }
+    return { roles };
+  },
+});
+
+/** Whether one exact piece of work could be asked for, and could run now. A query, so it cannot start, change or spend anything. */
+export const eligibility = workspaceQuery({
+  args: { roleId: v.string(), skillSlug: v.string(), version: v.number(), fixtureId: v.id("engineeringOsFixtures"), payload: v.any(), tool: v.optional(v.string()) },
+  handler: async (ctx, args) => {
+    const access = await accessOf(ctx, "read", args.fixtureId);
+    if (!access) notFound();
+    const answer = await eligibilityOf(ctx, { ...args, workspaceId: ctx.workspaceId, userId: ctx.identity.subject });
+    return access.operator ? answer : { canView: answer.canView, canRequest: false, canExecute: false, reason: null };
   },
 });

@@ -107,6 +107,7 @@ export const marketIntelligence: SkillModule = {
   slug: SKILL_SLUG,
   agentSlug: "growth-architect",
   name: "Market Intelligence",
+  version: 1,
   devOnly: false,
   needsProject: true,
   reserveCents: 50,

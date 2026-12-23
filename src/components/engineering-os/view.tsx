@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { StatusBadge } from "@/components/ui/status-badge";
 import type { Tone } from "@/components/ui/tone";
 import type { api } from "../../../convex/_generated/api";
+import { RolesPanel, type RoleList } from "./roles";
 
 export type Overview = FunctionReturnType<typeof api.engineeringOs.overview>;
 export type Example = Overview["examples"][number];
@@ -17,7 +18,7 @@ export type EngineeringOsState =
   | { kind: "loading" }
   | { kind: "denied" }
   | { kind: "unavailable" }
-  | { kind: "ready"; data: Overview; saving: string | null; problem: string | null; onReview: (id: Example["id"]) => void };
+  | { kind: "ready"; data: Overview; /** Null while they load. */ roles: RoleList["roles"] | "failed" | null; saving: string | null; problem: string | null; onReview: (id: Example["id"]) => void };
 
 const REPORT: Record<Example["reports"][number]["status"], { label: string; tone: Tone }> = {
   received: { label: "Received", tone: "good" },
@@ -127,12 +128,17 @@ export function EngineeringOsView({ state }: { state: EngineeringOsState }) {
           <Skeleton className="h-16 w-full" />
           <Skeleton className="h-24 w-full" />
         </Panel>
-      ) : state.data.examples.length ? (
-        state.data.examples.map((example) => (
-          <ExampleCard key={example.id} example={example} canReview={state.data.canReview} saving={state.saving === example.id} problem={state.problem} onReview={() => state.onReview(example.id)} />
-        ))
       ) : (
-        <EmptyState title="No example for you here" detail="You are not assigned to a client in this workspace. The reset command also leaves this page empty until the example is seeded again." />
+        <>
+          {state.data.examples.length ? (
+            state.data.examples.map((example) => (
+              <ExampleCard key={example.id} example={example} canReview={state.data.canReview} saving={state.saving === example.id} problem={state.problem} onReview={() => state.onReview(example.id)} />
+            ))
+          ) : (
+            <EmptyState title="No example for you here" detail="You are not assigned to a client in this workspace. The reset command also leaves this page empty until the example is seeded again." />
+          )}
+          {state.roles === "failed" ? <p className="text-sm text-muted-foreground">The roles could not be loaded. Reload the page to try again.</p> : state.roles ? <RolesPanel roles={state.roles} /> : null}
+        </>
       )}
     </div>
   );

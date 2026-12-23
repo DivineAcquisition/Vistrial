@@ -8,7 +8,7 @@ phase may build it; nothing in the proposed column exists today.
 | Area | Today | Proposed | How it is added |
 |---|---|---|---|
 | Roles | 7 catalog agents, 2 live, 1 owner per skill | 14 roles in 4 groups (Director, Growth, Consulting, Engineering) | A separate role registry in code that points at existing agents and skills. The 7 agent slugs stay |
-| Skills | 15 product modules, unversioned | Many versioned skills per role | A version on each skill, saved on each run. Old runs read as version 1 |
+| Skills | 15 product modules, unversioned | Many versioned skills per role | A version on each skill, saved on each run. Old runs have none, and are not given one |
 | Run engine | `startRunFor`, caps, pause, audit, idempotent steps | The same | Reuse. No second engine |
 | Routing | Pattern matching among three Strategist skills; a separate Dealmaker chat | Director routes to any role, shows its plan, asks when unsure | Reads the registry, starts work through `startRunFor`. Existing chats stay |
 | Client work | A `researchProjects` row per run; an optional `clientId` | An engagement record linking discovery, proposal, delivery and results | A new table. `proposals.projectId` keeps pointing at `researchProjects` |

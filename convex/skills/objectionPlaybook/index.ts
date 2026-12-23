@@ -46,6 +46,7 @@ export const objectionPlaybook: SkillModule = {
   slug: SKILL_SLUG,
   agentSlug: AGENT_SLUG,
   name: "Objection Playbook",
+  version: 1,
   devOnly: false,
   needsProject: true,
   reserveCents: 40,

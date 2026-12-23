@@ -4,7 +4,7 @@
  */
 import { v, type Infer } from "convex/values";
 
-export const FIXTURE_VERSION = 1;
+export const FIXTURE_VERSION = 2;
 
 export const FIXTURE_KEYS = ["meridian", "harborline"] as const;
 export type FixtureKey = (typeof FIXTURE_KEYS)[number];

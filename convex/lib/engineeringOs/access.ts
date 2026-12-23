@@ -14,8 +14,8 @@ import { FIXTURE_VERSION } from "./fixtures";
 
 type Ctx = Pick<QueryCtx | MutationCtx, "db">;
 
-/** read: any grant. review: change the example, by an operator. dispatch: background work, by an operator. */
-export type EngineeringOsAction = "read" | "review" | "dispatch";
+/** read: any grant. review: change the example. request: ask for a skill. dispatch: have one run. All but read need an operator. */
+export type EngineeringOsAction = "read" | "review" | "request" | "dispatch";
 
 export type Denial =
   | EnvironmentDenial

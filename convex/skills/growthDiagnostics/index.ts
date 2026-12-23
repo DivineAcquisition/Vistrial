@@ -77,6 +77,7 @@ export const growthDiagnostics: SkillModule = {
   slug: SKILL_SLUG,
   agentSlug: "growth-architect",
   name: "Growth Diagnostics",
+  version: 1,
   devOnly: false,
   needsProject: true,
   reserveCents: 25,

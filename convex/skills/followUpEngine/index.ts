@@ -47,6 +47,7 @@ export const followUpEngine: SkillModule = {
   slug: SKILL_SLUG,
   agentSlug: AGENT_SLUG,
   name: "Follow-up Engine",
+  version: 1,
   devOnly: false,
   tools: ["fu.scan", "fu.check", "fu.save"],
   async nextStep({ db, run, steps }) {

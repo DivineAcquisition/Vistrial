@@ -50,6 +50,7 @@ export const landingPageBuild: SkillModule = {
   slug: SKILL_SLUG,
   agentSlug: "growth-architect",
   name: "Landing Page Build",
+  version: 1,
   devOnly: false,
   reserveCents: 60,
   tools: ["lpb.context", "lpb.check", "lpb.save"],

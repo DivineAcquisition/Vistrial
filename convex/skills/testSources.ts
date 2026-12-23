@@ -18,6 +18,7 @@ export const testSources: SkillModule = {
   slug: "test-sources",
   agentSlug: TEST_AGENT,
   name: "Test sources",
+  version: 1,
   devOnly: true,
   tools: ["web.search", "source.web", "source.youtube", "source.tiktok", "source.instagram", "source.metaAdLibrary"],
   output: { assetKind: "marketReport", title: "Test sources" },

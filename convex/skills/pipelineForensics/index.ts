@@ -58,6 +58,7 @@ export const pipelineForensics: SkillModule = {
   slug: SKILL_SLUG,
   agentSlug: AGENT_SLUG,
   name: "Pipeline Forensics",
+  version: 1,
   devOnly: false,
   needsProject: true,
   reserveCents: 25,

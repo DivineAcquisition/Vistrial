@@ -238,6 +238,7 @@ export const RESULT_CODE_WORDS: Record<string, string> = {
   unavailable: "This source could not be used this time. Its status says why.",
   awaiting_authorization: "This source is waiting for an account to be approved.",
   no_project: "This run has no research project.",
+  skill_version_changed: "This work was updated while the run was open, so it stopped. Start it again.",
   no_approved_research: "No market report is approved yet. Approve one first: this analysis does not invent competitor offers.",
   no_research_sources: "The approved market reports cite no competitor sources, so there is nothing to compare the offer against.",
   no_creative_request: "This run has nothing to make a creative from. Start it from the Creative tab.",

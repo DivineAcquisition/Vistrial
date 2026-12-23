@@ -53,6 +53,7 @@ export const industryTrends: SkillModule = {
   slug: SKILL_SLUG,
   agentSlug: "growth-architect",
   name: "Industry trends",
+  version: 1,
   devOnly: false,
   tools: ["it.read", "web.search", "it.save"],
   /** Held back for the write step, so a search is never started that would leave nothing to write with. */

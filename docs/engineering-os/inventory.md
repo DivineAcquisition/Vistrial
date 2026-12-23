@@ -255,8 +255,8 @@ and nothing creates a payment link.
 ## 8. Gaps
 
 **Since fixed** (see "Fixes after Phase 03" in `progress.md`): G1, G2, G5, G6, G9, G10, G11, and the misrouting in
-G7. **Still open:** G3 (a link cannot be revoked), G4 (Members can decline), G7 (no channel strategy skill), G8 (skills
-have no version), G12 (by design; a risk for Phase 04). The table below is the audit as it was written.
+G7. G8 was closed by Phase 04 (`registry.md`). **Still open:** G3 (a link cannot be revoked), G4 (Members can decline), G7 (no channel strategy skill),
+G12 (by design; Phase 04 adds nothing to those tables). The table below is the audit as it was written.
 
 "Proven" means a test shows today's behaviour. "Read" means it was seen in code only. Nothing was fixed:
 Phase 01 changes no behaviour.

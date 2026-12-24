@@ -4,7 +4,7 @@
  * ever sees "Not found." (convex/engineeringOs.ts).
  *
  * It adds no permission of its own. Access is the grant the Vistrial team already uses (staff, enrolled by hand,
- * with a second factor, and a logged grant for one organization that ends), on top of ordinary membership.
+ * and a logged grant for one organization that ends), on top of ordinary membership.
  */
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";

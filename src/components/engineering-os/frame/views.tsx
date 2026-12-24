@@ -40,7 +40,7 @@ export function OsRefused({ onSignOut }: { onSignOut: () => void }) {
     <OsMessage
       kind="permission"
       title="Not found."
-      detail="This page is for the Vistrial team, and only opens with two-factor sign-in. If that is you, check that two-factor is on and that you used your team account."
+      detail="This page is for the Vistrial team. If that is you, check that you used your team account."
       action={
         <Button variant="secondary" onClick={onSignOut}>
           Sign in with another account

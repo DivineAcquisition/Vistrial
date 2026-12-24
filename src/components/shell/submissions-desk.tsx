@@ -1,11 +1,9 @@
 "use client";
 
-import { Authenticated, Unauthenticated, useMutation, useQuery } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import { Download } from "@/components/icons";
-import { Component, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 
-import { RedirectToSignIn } from "@/components/auth/redirect-to-sign-in";
-import { useConvexReady } from "@/components/providers/convex-ready";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
@@ -15,40 +13,6 @@ import { cn } from "@/lib/utils";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { SUBMISSION_KIND_LABELS } from "../../../convex/lib/submissionEmail";
-
-class QuietBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
-  state = { failed: false };
-
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-
-  render() {
-    if (this.state.failed) {
-      return <p className="text-sm text-muted-foreground">Not found. Staff access with a second factor is required.</p>;
-    }
-    return this.props.children;
-  }
-}
-
-export function SubmissionsDesk() {
-  const ready = useConvexReady();
-  if (!ready) {
-    return <EmptyState kind="unconfigured" title="Not connected" detail="The submissions list needs the Convex connection." />;
-  }
-  return (
-    <>
-      <Authenticated>
-        <QuietBoundary>
-          <SubmissionsPanel />
-        </QuietBoundary>
-      </Authenticated>
-      <Unauthenticated>
-        <RedirectToSignIn />
-      </Unauthenticated>
-    </>
-  );
-}
 
 const STATUS_FILTERS = ["open", "new", "reviewed", "archived", "all"] as const;
 type StatusFilter = (typeof STATUS_FILTERS)[number];
@@ -71,7 +35,8 @@ function download(rows: SubmissionRow[]) {
   URL.revokeObjectURL(url);
 }
 
-function SubmissionsPanel() {
+/** Drawn only inside StaffOnly. */
+export function SubmissionsDesk() {
   const rows = useQuery(api.publicSubmissions.list, {}) as SubmissionRow[] | undefined;
   const setStatus = useMutation(api.publicSubmissions.setStatus);
   const resendEmail = useMutation(api.publicSubmissions.resendEmail);

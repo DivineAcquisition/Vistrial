@@ -17,6 +17,15 @@ export function hasSecondFactor(identity: UserIdentity): boolean {
   return identity.secondFactor === true;
 }
 
+/**
+ * Whether a team member's sign-in is good enough. For now that is the same sign-in as the app (the owner's decision,
+ * 2026-12-24). Set STAFF_SECOND_FACTOR to "required" on a deployment to ask for a second factor there again, once Clerk
+ * offers one. This never says who is on the team: the staff record does.
+ */
+export function staffSignInOk(identity: UserIdentity): boolean {
+  return process.env.STAFF_SECOND_FACTOR !== "required" || hasSecondFactor(identity);
+}
+
 export async function requireIdentity(ctx: Ctx): Promise<UserIdentity> {
   const identity = await ctx.auth.getUserIdentity();
   if (!identity) notFound();
@@ -46,7 +55,7 @@ export async function activeMembership(ctx: Ctx, userId: string): Promise<Doc<"m
 
 export async function requireStaff(ctx: Ctx) {
   const identity = await requireIdentity(ctx);
-  if (!hasSecondFactor(identity)) notFound();
+  if (!staffSignInOk(identity)) notFound();
   const staff = await ctx.db
     .query("staff")
     .withIndex("by_user", (q) => q.eq("userId", identity.subject))

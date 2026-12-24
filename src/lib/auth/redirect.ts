@@ -24,6 +24,11 @@ export function isProtectedAppPath(path: string): boolean {
   return path === "/app" || path.startsWith("/app/") || path === "/admin" || path.startsWith("/admin/");
 }
 
+/** The Vistrial team's pages. */
+export function isStaffPath(path: string): boolean {
+  return path === "/admin" || path.startsWith("/admin/");
+}
+
 /** A link to the sign-in or sign-up page that keeps where the person was headed. */
 export function authHref(page: "/sign-in" | "/sign-up", redirectTo: string): string {
   return `${page}?redirect_url=${encodeURIComponent(safeAppPath(redirectTo))}`;

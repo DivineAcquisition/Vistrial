@@ -2,7 +2,7 @@
  * @vitest-environment edge-runtime
  */
 import { convexTest } from "convex-test";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, internal } from "./_generated/api";
 import { NOT_FOUND } from "./lib/errors";
@@ -23,7 +23,34 @@ function person(subject: string, email: string, extra: Record<string, string | b
 }
 
 describe("staff access", () => {
-  it("refuses every staff function when the token has no secondFactor claim", async () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("takes the app's own sign-in from the team, and nothing at all from anyone else", async () => {
+    const t = convexTest(schema, modules);
+    await t.mutation(internal.seed.agents, {});
+    const owner = t.withIdentity(person("owner-a", "owner-a@example.com"));
+    const workspaceId = await owner.mutation(api.workspace.create, { name: "Alpha" });
+    await t.mutation(internal.staffAdmin.enroll, { userId: "staff-1", role: "platform_admin" });
+    const staff = t.withIdentity(person("staff-1", "staff@example.com"));
+
+    expect(await staff.query(api.platform.get, {})).toEqual({ halted: false, platformAdmin: true });
+    // Being on the team still opens no organization by itself.
+    await expect(staff.mutation(api.staff.enter, { workspaceId })).rejects.toThrow(NOT_FOUND);
+    await staff.mutation(api.staff.grant, { workspaceId, reason: "Helping the owner", hours: 4 });
+    expect((await staff.mutation(api.staff.enter, { workspaceId })).name).toBe("Alpha");
+
+    // An owner, a stranger, someone who says they are staff, and someone signed out.
+    for (const caller of [owner, t.withIdentity(person("stranger", "s@example.com")), t.withIdentity(person("liar", "staff@example.com", { role: "platform_admin", secondFactor: true })), t]) {
+      await expect(caller.query(api.platform.get, {})).rejects.toThrow(NOT_FOUND);
+      await expect(caller.query(api.staff.listMine, {})).rejects.toThrow(NOT_FOUND);
+      await expect(caller.mutation(api.staff.grant, { workspaceId, reason: "Helping the owner", hours: 4 })).rejects.toThrow(NOT_FOUND);
+    }
+    await t.mutation(internal.staffAdmin.remove, { userId: "staff-1" });
+    await expect(staff.query(api.platform.get, {})).rejects.toThrow(NOT_FOUND);
+  });
+
+  it("refuses every staff function without a second factor where a deployment asks for one", async () => {
+    vi.stubEnv("STAFF_SECOND_FACTOR", "required");
     const t = convexTest(schema, modules);
     await t.mutation(internal.seed.agents, {});
     const owner = t.withIdentity(person("owner-a", "owner-a@example.com"));

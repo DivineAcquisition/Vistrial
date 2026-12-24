@@ -1,55 +1,14 @@
 "use client";
 
-import { Authenticated, Unauthenticated, useMutation, useQuery } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import Link from "next/link";
-import { Component, useState, type ReactNode } from "react";
+import { useState } from "react";
 
-import { RedirectToSignIn } from "@/components/auth/redirect-to-sign-in";
-import { useConvexReady } from "@/components/providers/convex-ready";
 import { Button } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { ENGINEERING_OS_PATH } from "@/lib/shell/navigation";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
-
-class QuietBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
-  state = { failed: false };
-
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-
-  render() {
-    if (this.state.failed) return <p className="text-sm text-muted-foreground">Not found.</p>;
-    return this.props.children;
-  }
-}
-
-export function StaffDesk({ engineeringOs = false }: { engineeringOs?: boolean }) {
-  const ready = useConvexReady();
-  if (!ready) {
-    return (
-      <EmptyState
-        kind="permission"
-        title="No grant is open"
-        detail="A staff member sees an organization only after a logged grant with a reason and an expiry. Without one, there is nothing here."
-      />
-    );
-  }
-  return (
-    <>
-      <Authenticated>
-        <QuietBoundary>
-          <StaffPanel engineeringOs={engineeringOs} />
-        </QuietBoundary>
-      </Authenticated>
-      <Unauthenticated>
-        <RedirectToSignIn />
-      </Unauthenticated>
-    </>
-  );
-}
 
 /** The way to Engineering OS, for people the server has just said are on the team. Where it is off, that is said, not hidden. */
 export function EngineeringOsCard({ on }: { on: boolean }) {
@@ -69,7 +28,8 @@ export function EngineeringOsCard({ on }: { on: boolean }) {
   );
 }
 
-function StaffPanel({ engineeringOs }: { engineeringOs: boolean }) {
+/** The team's own controls. Drawn only inside StaffOnly. */
+export function StaffDesk({ engineeringOs }: { engineeringOs: boolean }) {
   const grants = useQuery(api.staff.listMine, {});
   const platform = useQuery(api.platform.get, {});
   const grant = useMutation(api.staff.grant);
@@ -80,7 +40,6 @@ function StaffPanel({ engineeringOs }: { engineeringOs: boolean }) {
   const [opened, setOpened] = useState("");
   const [error, setError] = useState("");
 
-  // Refused callers never get this far: the query throws and the boundary above says "Not found."
   return (
     <div className="grid gap-6">
       {platform?.platformAdmin ? <EngineeringOsCard on={engineeringOs} /> : null}

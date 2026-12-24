@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { EngineeringOsLink, EngineeringOsProvider } from "@/components/engineering-os/entry";
+import { AdminLink, EngineeringOsLink, EngineeringOsProvider } from "@/components/engineering-os/entry";
 import { LayoutChoiceProvider, useLayoutChoice } from "./layout-choice";
 
 function Shown() {
@@ -31,6 +31,14 @@ describe("which layout a person gets", () => {
     ["a customer where Engineering OS is switched on", false, { os: true }, "older"],
   ])("%s", (_, team, options, shown) => {
     expect(draw(team, options)).toBe(shown);
+  });
+
+  it("gives the way to the admin desk to the team only, in either layout, wherever Engineering OS is", () => {
+    const link = <AdminLink />;
+    expect(draw(true, {}, link)).toContain('href="/admin"');
+    expect(draw(true, { stored: "older", admin: false, host: "app.vistrial.io" }, link)).toContain('href="https://admin.vistrial.io/admin"');
+    expect(draw(false, { stored: "new" }, link)).toBe("");
+    expect(draw(undefined, {}, link)).toBe("");
   });
 
   it("gives the way to Engineering OS to the team only, and only where it is on", () => {

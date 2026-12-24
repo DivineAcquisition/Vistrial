@@ -10,7 +10,7 @@ import { v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
-import { hasSecondFactor } from "./lib/access";
+import { staffSignInOk } from "./lib/access";
 import { workspaceMutation, workspaceQuery, type MemberAccess } from "./lib/builders";
 import { engineeringOsDecision, type EngineeringOsAction } from "./lib/engineeringOs/access";
 import { latestSources } from "./lib/engineeringOs/director/guard";
@@ -26,7 +26,7 @@ export type Ctx = (QueryCtx | MutationCtx) & MemberAccess;
 
 /** A client, once the caller may see it and may do this. Every refusal reads the same and names nothing. */
 export async function enterClient(ctx: Ctx, action: EngineeringOsAction, clientId: string) {
-  if (!hasSecondFactor(ctx.identity)) notFound();
+  if (!staffSignInOk(ctx.identity)) notFound();
   const decision = await engineeringOsDecision(ctx, { workspaceId: ctx.workspaceId, userId: ctx.identity.subject, action });
   if (!decision.ok) notFound();
   const id = ctx.db.normalizeId("clients", clientId);
@@ -68,7 +68,7 @@ function holdUp(milestones: readonly Milestone[], who: Awaited<ReturnType<typeof
 export const clients = workspaceQuery({
   args: {},
   handler: async (ctx) => {
-    if (!hasSecondFactor(ctx.identity)) notFound();
+    if (!staffSignInOk(ctx.identity)) notFound();
     const decision = await engineeringOsDecision(ctx, { workspaceId: ctx.workspaceId, userId: ctx.identity.subject, action: "read" });
     if (!decision.ok) notFound();
     const out = [];

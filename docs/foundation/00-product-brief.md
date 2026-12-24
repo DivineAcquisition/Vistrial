@@ -183,7 +183,7 @@ A signed-in person lands in their own workspace in the new layout. Every page ex
 
 - Platform Admin and Service Team are separate from workspace membership.
 - A staff member can enter a workspace only by creating a logged access grant with a reason and an expiry. Without a grant they see nothing.
-- Staff sign-in requires a second factor. The admin surface is a separate route group reachable at admin.vistrial.io.
+- Staff sign-in requires a second factor (**not asked for since 2026-12-24, the owner's decision: `docs/engineering-os/address.md`**). The admin surface is a separate route group reachable at admin.vistrial.io.
 
 **The shell**
 

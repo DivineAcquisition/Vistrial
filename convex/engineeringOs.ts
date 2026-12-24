@@ -7,7 +7,7 @@ import { v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
-import { hasSecondFactor } from "./lib/access";
+import { staffSignInOk } from "./lib/access";
 import { writeAudit } from "./lib/audit";
 import { workspaceMutation, workspaceQuery, type MemberAccess } from "./lib/builders";
 import { engineeringOsDecision, type EngineeringOsAction } from "./lib/engineeringOs/access";
@@ -18,9 +18,9 @@ import { notFound } from "./lib/errors";
 
 type Ctx = (QueryCtx | MutationCtx) & MemberAccess;
 
-/** The caller's access, or null. The second factor is on the session, so it is checked here, where there is one. */
+/** The caller's access, or null. How they signed in is on the session, so it is checked here, where there is one. */
 async function accessOf(ctx: Ctx, action: EngineeringOsAction, fixtureId?: Id<"engineeringOsFixtures">) {
-  if (!hasSecondFactor(ctx.identity)) return null;
+  if (!staffSignInOk(ctx.identity)) return null;
   const decision = await engineeringOsDecision(ctx, { workspaceId: ctx.workspaceId, userId: ctx.identity.subject, action, ...(fixtureId ? { fixtureId } : {}) });
   return decision.ok ? decision : null;
 }

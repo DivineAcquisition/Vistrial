@@ -1,7 +1,7 @@
 import { clerkMiddleware } from "@clerk/nextjs/server";
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 
-import { isAuthPath, isProtectedAppPath, safeAppPath } from "@/lib/auth/redirect";
+import { isAuthPath, isProtectedAppPath, isStaffPath, safeAppPath } from "@/lib/auth/redirect";
 import { PRODUCTION_APP_ORIGIN } from "@/lib/constants";
 import { classifyProductHost, isClerkHost } from "@/lib/marketing/hosts";
 
@@ -37,6 +37,8 @@ function hostProxy(request: NextRequest) {
   }
 
   if (product === "admin") {
+    // The team's address has no sign-in of its own, and does not say that it is one. Sign in on the app, then come back.
+    if (isAuthPath(path)) return NextResponse.redirect(new URL("/sign-in", PRODUCTION_APP_ORIGIN));
     if (path === "/" || path === "/app" || path.startsWith("/app/")) {
       const dest = request.nextUrl.clone();
       dest.pathname = "/admin";
@@ -60,6 +62,14 @@ function redirectToSignIn(request: NextRequest, returnPath: string) {
   dest.search = "";
   dest.searchParams.set("redirect_url", returnPath);
   return NextResponse.redirect(dest);
+}
+
+/** What the team's pages answer to anyone signed out. The page itself says the same to anyone signed in who is not staff. */
+function missing() {
+  return new NextResponse("Not found.", {
+    status: 404,
+    headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "private, no-store", "x-robots-tag": "noindex, nofollow" },
+  });
 }
 
 const withClerk = clerkMiddleware(async (auth, request) => {
@@ -86,6 +96,8 @@ const withClerk = clerkMiddleware(async (auth, request) => {
     dest.search = url.search;
     return NextResponse.redirect(dest);
   }
+
+  if (isStaffPath(path) && !userId) return missing();
 
   if (isProtectedAppPath(path) && !userId) {
     return redirectToSignIn(request, path + request.nextUrl.search);

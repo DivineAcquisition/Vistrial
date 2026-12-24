@@ -9,7 +9,7 @@ import { ThemeToggle } from "@/components/app/theme-toggle";
 import { VistrialMark } from "@/components/brand/vistrial-mark";
 import { BalanceNotice } from "@/components/billing/balance-notice";
 import { AskButton, LiveChatPanel, useChatPanel } from "@/components/chat/side-panel";
-import { EngineeringOsLink } from "@/components/engineering-os/entry";
+import { AdminLink, EngineeringOsLink } from "@/components/engineering-os/entry";
 import { BookOpen, MenuIcon, PanelLeftIcon, RotateCcw, Search } from "@/components/icons";
 import { ClientPicker } from "@/components/shell/client-picker";
 import { LiveSearchResults, SidebarSearch, type HomeOverview } from "@/components/shell/journey-sidebar";
@@ -178,6 +178,7 @@ export function WorkspaceShellLayout({ agents, children }: { agents: RailAgent[]
       foot={(onNavigate) => (
         <>
           <Knowledge overview={overview} onNavigate={onNavigate} />
+          <AdminLink className="shell-row" onNavigate={onNavigate} />
           <EngineeringOsLink className="shell-row" onNavigate={onNavigate} />
           {choose ? (
             <button type="button" className="shell-row w-full" onClick={() => choose("older")}>

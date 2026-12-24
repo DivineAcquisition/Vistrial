@@ -26,10 +26,10 @@ backend refuses any deployment but that one. A preview address has sign-in only 
 
 ## Then, once for each person
 
-1. Sign up on the site, and turn on two-step sign-in under Account
+1. Sign up on the site
 2. `npx convex run staffAdmin:enroll '{"userId":"<id>","role":"platform_admin"}'`
 3. Seed the examples with that id as `operator` (`isolation.md`, section 4)
-4. Sign out and in once, so the session says there is a second step. Open `/admin`
+4. Open `/admin`
 
 ## Undoing it
 

@@ -18,7 +18,7 @@ Every row must hold, on every call. Anyone refused sees only "Not found."
 | 3 | `ENGINEERING_OS_DEPLOYMENT` is this deployment's own address | Convex setting, compared with row 1 | `pair_mismatch` |
 | 4 | The workspace carries the seed's marker, at this version, and is not archived | `workspaces.synthetic` | `workspace_not_synthetic`, `fixture_version`, `workspace_archived` |
 | 5 | The person is an active member, and active on its account | `members`, `accountMembers` | `not_a_member`, `not_on_account` |
-| 6 | The person is a Platform Admin, with a second factor on this session. Support staff are not let in | `staff`, the session | `not_staff` |
+| 6 | The person is a Platform Admin, with a second factor on this session where the deployment asks for one (`address.md`). Support staff are not let in | `staff`, the session | `not_staff` |
 | 7 | The person has an open staff grant for this workspace: logged, with a reason, 1 to 72 hours | `staffAccessGrants` | `no_open_grant` |
 | 8 | The record is in this workspace, for a client they are assigned to | The client guard | `record_not_here`, `client_not_visible` |
 | 9 | To **change** the example: staff role `platform_admin` | `staff.role` | `not_an_operator` |

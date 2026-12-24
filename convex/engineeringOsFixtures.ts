@@ -15,7 +15,7 @@ import type { Doc, Id, TableNames } from "./_generated/dataModel";
 import { internalMutation, internalQuery, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { writeAudit } from "./lib/audit";
 import { HISTORY_TABLES, LIBRARY_TABLES, WORKSPACE_TABLES } from "./lib/engineeringOs/dependents";
-import { backendEnvironment } from "./lib/engineeringOs/environment";
+import { backendEnvironment, isLiveDeployment } from "./lib/engineeringOs/environment";
 import { FIXTURES, FIXTURE_KEYS, FIXTURE_VERSION, HARBORLINE_PERSON, fixtureKeyValidator, type FixtureKey } from "./lib/engineeringOs/fixtures";
 import { ACCOUNTING_BRIEF, CHANNEL_SKILL, planChannels } from "./lib/engineeringOs/channelPlan";
 import { EXAMPLE_SKILL } from "./lib/engineeringOs/contracts";
@@ -24,6 +24,7 @@ import { TEAMMATE, plantEngagements, plantNamesake } from "./lib/engineeringOs/e
 import { SEEDED_GRANTS } from "./lib/engineeringOs/registry";
 import { GROWTH_ARCHITECT } from "./catalog";
 import { userError } from "./lib/errors";
+import { OWNER_USER_ID } from "./staffAdmin";
 
 type Entry = { table: string; id: string };
 type Person = { userId: string; displayName: string };
@@ -188,9 +189,57 @@ export const seed = internalMutation({
       if (taken) throw userError(`Refused: a workspace this did not make already uses the address ${FIXTURES[key].slug}. It was left alone.`);
     }
     const people = await Promise.all(wanted.map((userId) => personOf(ctx, userId)));
-    const fixtures = [await plant(ctx, "meridian", people), await plant(ctx, "harborline", [{ userId: HARBORLINE_PERSON, displayName: "Isolation check (fictional)" }])];
-    await writeAudit(ctx, { actorType: "system", actorId: "engineeringOs", action: "engineeringOs.seeded", subject: `v${FIXTURE_VERSION}`, count: fixtures.reduce((sum, row) => sum + row.records, 0) });
-    return { state: "seeded" as const, fixtures };
+    return { state: "seeded" as const, fixtures: await plantBoth(ctx, people) };
+  },
+});
+
+async function plantBoth(ctx: MutationCtx, people: Person[]) {
+  const fixtures = [await plant(ctx, "meridian", people), await plant(ctx, "harborline", [{ userId: HARBORLINE_PERSON, displayName: "Isolation check (fictional)" }])];
+  await writeAudit(ctx, { actorType: "system", actorId: "engineeringOs", action: "engineeringOs.seeded", subject: `v${FIXTURE_VERSION}`, count: fixtures.reduce((sum, row) => sum + row.records, 0) });
+  return fixtures;
+}
+
+const FIRST_LOOK_MS = 72 * 60 * 60 * 1000;
+
+/**
+ * Keeps the invented example on the live deployment, so nobody has to run a command there: planted once for the owner,
+ * and replaced when a release brings a new version of it. A scheduled job runs it (convex/crons.ts); after the first time
+ * it only looks. It removes nothing but a marked example with nothing unexpected in it, by the same rules as `reset`, and
+ * does nothing on any other deployment. What went wrong is returned, and the example is left alone.
+ */
+export const ensureLive = internalMutation({
+  args: {},
+  handler: async (ctx): Promise<{ state: "elsewhere" | "waiting" | "unchanged" | "planted" } | { state: "refused"; problems: string[] }> => {
+    const environment = backendEnvironment();
+    if (!environment.ok || !isLiveDeployment(environment.deployment)) return { state: "elsewhere" };
+    const existing = (await Promise.all(FIXTURE_KEYS.map((key) => fixtureRow(ctx, key)))).filter((row) => row !== null);
+    if (existing.length === FIXTURE_KEYS.length && existing.every((row) => row.version === FIXTURE_VERSION)) return { state: "unchanged" };
+
+    const staff = await ctx.db.query("staff").withIndex("by_user", (q) => q.eq("userId", OWNER_USER_ID)).unique();
+    const memberships = await ctx.db.query("members").withIndex("by_user", (q) => q.eq("userId", OWNER_USER_ID)).take(50);
+    const ordinary = await Promise.all(memberships.map(async (row) => row.active && !(await ctx.db.get(row.workspaceId))?.synthetic));
+    // Not on the team yet, or has not opened the app yet: the next run looks again.
+    if (staff?.role !== "platform_admin" || !ordinary.includes(true)) return { state: "waiting" };
+
+    // Everything is looked at before anything goes.
+    const checked = await Promise.all(existing.map(async (row) => ({ row, ...(await problemsOf(ctx, row)) })));
+    const problems = checked.flatMap((entry) => entry.problems);
+    for (const key of FIXTURE_KEYS) {
+      const taken = await ctx.db.query("workspaces").withIndex("by_slug", (q) => q.eq("slug", FIXTURES[key].slug)).first();
+      if (taken && !existing.some((row) => row.workspaceId === taken._id)) problems.push(`A workspace this did not make already uses the address ${FIXTURES[key].slug}.`);
+    }
+    if (problems.length) return { state: "refused", problems };
+    for (const { row, made } of checked) {
+      for (const entry of [...row.manifest, ...made]) await ctx.db.delete(ctx.db.normalizeId(entry.table as TableNames, entry.id)!);
+      await writeAudit(ctx, { actorType: "system", actorId: "engineeringOs", action: "engineeringOs.reset", subject: row.fixture, count: row.manifest.length + made.length });
+    }
+
+    const [meridian] = await plantBoth(ctx, [await personOf(ctx, OWNER_USER_ID)]);
+    // The first look needs no form. It is the same logged grant as any other, and it ends; after that the page asks.
+    const now = Date.now();
+    const grantId = await ctx.db.insert("staffAccessGrants", { staffUserId: OWNER_USER_ID, workspaceId: meridian.workspaceId, reason: "First look at the example", startsAt: now, expiresAt: now + FIRST_LOOK_MS });
+    await writeAudit(ctx, { workspaceId: meridian.workspaceId, actorType: "system", actorId: "engineeringOs", action: "staff.grant_created", subject: grantId, count: 72 });
+    return { state: "planted" };
   },
 });
 

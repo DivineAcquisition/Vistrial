@@ -85,7 +85,7 @@ export const ARCHIVED_WORDS = "This organization is archived, so nothing in it c
  * cannot forget it. The few writes that must work while archived (bringing it back, exporting it) say so
  * with `archivedToo`.
  *
- * A synthetic organization (Engineering OS, development only) refuses every change the same way, so nothing
+ * A synthetic organization (Engineering OS) refuses every change the same way, so nothing
  * done in it can reach a provider, a model or a bill. Only Engineering OS's own write says `syntheticToo`.
  */
 async function refuseReadOnly(ctx: MutationCtx & MemberAccess, allow: { archivedToo?: boolean; syntheticToo?: boolean } = {}) {

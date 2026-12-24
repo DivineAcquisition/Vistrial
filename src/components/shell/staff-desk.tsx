@@ -17,13 +17,13 @@ export function EngineeringOsCard({ on }: { on: boolean }) {
     return (
       <div className={frame}>
         <p className="font-medium text-strong">Engineering OS</p>
-        <p className="text-muted-foreground">Switched off here. It runs only on the development site, with invented data.</p>
+        <p className="text-muted-foreground">Switched off here.</p>
       </div>
     );
   return (
     <Link href={ENGINEERING_OS_PATH} className={`${frame} hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring`}>
       <span className="font-medium text-strong">Engineering OS</span>
-      <span className="text-muted-foreground">Agents & Skills and the example engagement. Invented data only.</span>
+      <span className="text-muted-foreground">Client engagements, Director, and Agents & Skills. Invented data only.</span>
     </Link>
   );
 }

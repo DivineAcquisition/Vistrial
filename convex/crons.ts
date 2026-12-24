@@ -31,6 +31,12 @@ crons.interval("link client brand kits", { minutes: 10 }, internal.clientsMigrat
  */
 crons.interval("fill default model routes", { hours: 1 }, internal.platform.ensureDefaultRoutes, {});
 
+/**
+ * Puts the owner's account on the Vistrial team, once per deployment. A no-op after that, also when it has since been taken
+ * off. Remove once the live site has done it.
+ */
+crons.interval("put the owner on the team", { minutes: 10 }, internal.staffAdmin.ensureOwner, {});
+
 /** Keeps connected Meta ad accounts' results fresh (read-only). */
 crons.interval("refresh Meta ad results", { hours: 3 }, internal.metaAds.syncAll, {});
 

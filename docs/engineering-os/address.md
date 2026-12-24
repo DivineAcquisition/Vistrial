@@ -35,6 +35,12 @@ organization still needs a reason and a time, and both are logged.
 Turn it back on before the team grows or customers' data is worked on there: enable an authenticator app in Clerk, have
 everyone set it up, then set `STAFF_SECOND_FACTOR` to `required` on the Convex deployment. No release is needed.
 
+## The owner's account
+
+`staffAdmin.ensureOwner` puts the owner's live account on the team as Platform Admin, once per deployment, by a scheduled job that
+runs when the code is deployed. After that it does nothing, so taking the account off or handing it over holds. Anyone else is
+still added by hand with `staffAdmin.enroll`.
+
 ## Later: who sees what inside admin
 
 **Engineering OS is for Platform Admins only** (the owner's decision, 2026-12-23): it is Divine Acquisition's own. Support

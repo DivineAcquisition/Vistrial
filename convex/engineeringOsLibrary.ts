@@ -8,7 +8,7 @@ import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { enqueue } from "./engineeringOsWork";
-import { hasSecondFactor } from "./lib/access";
+import { staffSignInOk } from "./lib/access";
 import { lifecycleKind, lifecycleState, skillKey, type LifecycleState } from "./lib/agentLifecycle";
 import { workspaceMutation, workspaceQuery, type MemberAccess } from "./lib/builders";
 import { engineeringOsDecision, type EngineeringOsAction } from "./lib/engineeringOs/access";
@@ -23,7 +23,7 @@ type Ctx = (QueryCtx | MutationCtx) & MemberAccess;
 
 /** The workspace's one example and what the caller may do, or "Not found." It is what ties every record here to a client the caller may see. */
 async function enter(ctx: Ctx, action: EngineeringOsAction) {
-  if (!hasSecondFactor(ctx.identity)) notFound();
+  if (!staffSignInOk(ctx.identity)) notFound();
   const fixture = await ctx.db.query("engineeringOsFixtures").withIndex("by_workspace", (q) => q.eq("workspaceId", ctx.workspaceId)).first();
   if (!fixture) notFound();
   const decision = await engineeringOsDecision(ctx, { workspaceId: ctx.workspaceId, userId: ctx.identity.subject, action, fixtureId: fixture._id });

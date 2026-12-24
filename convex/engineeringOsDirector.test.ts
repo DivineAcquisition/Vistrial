@@ -776,6 +776,8 @@ describe("whose it is", () => {
   };
 
   it("support staff, strangers, nobody and other workspaces get one answer, and change nothing", async () => {
+    // Where a deployment asks the team for a second factor, one without it is a stranger too.
+    vi.stubEnv("STAFF_SECOND_FACTOR", "required");
     const w = await world();
     const planRow = await w.failed();
     const before = await everything(w);

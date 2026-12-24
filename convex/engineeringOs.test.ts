@@ -208,6 +208,8 @@ describe("the desk at admin.vistrial.io/admin/os", () => {
   });
 
   it("opens nothing for anyone else, nor anything else for the team", async () => {
+    // Where a deployment asks the team for a second factor, one without it is a stranger too.
+    vi.stubEnv("STAFF_SECOND_FACTOR", "required");
     const w = await world();
     await w.t.run((ctx) => ctx.db.delete(w.danaGrant));
     const callers = { anonymous: w.t, customer: w.milo, noSecondFactor: w.t.withIdentity(person("dana", false)) };
@@ -250,6 +252,8 @@ describe("who may open it", () => {
   });
 
   it("refuses everyone else, with one plain answer outside and an exact reason inside", async () => {
+    // Where a deployment asks the team for a second factor, one without it is a stranger too.
+    vi.stubEnv("STAFF_SECOND_FACTOR", "required");
     const w = await world();
     // Milo is given membership, the account and the client by hand, as any teammate might be, but no staff grant.
     await w.t.run(async (ctx) => {

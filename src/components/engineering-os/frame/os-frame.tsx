@@ -4,8 +4,8 @@ import { useClerk } from "@clerk/nextjs";
 import { Authenticated, Unauthenticated } from "convex/react";
 import type { ReactNode } from "react";
 
-import { RedirectToSignIn } from "@/components/auth/redirect-to-sign-in";
 import { useConvexReady } from "@/components/providers/convex-ready";
+import { StaffMissing } from "@/components/shell/staff-only";
 import { OsDesk } from "./desk";
 import { OsMessage } from "./views";
 
@@ -18,7 +18,7 @@ export function OsFrame({ children }: { children: ReactNode }) {
         <SignedIn>{children}</SignedIn>
       </Authenticated>
       <Unauthenticated>
-        <RedirectToSignIn />
+        <StaffMissing />
       </Unauthenticated>
     </>
   );

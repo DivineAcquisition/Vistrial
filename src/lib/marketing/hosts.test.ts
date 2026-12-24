@@ -28,6 +28,13 @@ describe("isClerkHost", () => {
     expect(isClerkHost("www.vistrial.io")).toBe(false);
     expect(isClerkHost("vistrial.io")).toBe(false);
   });
+
+  it("opens sign-in on a preview address only with development keys", () => {
+    const preview = "vistrial-git-some-branch.vercel.app";
+    expect(isClerkHost(preview, "pk_test_abc")).toBe(true);
+    for (const key of ["pk_live_abc", "", undefined]) expect(isClerkHost(preview, key), String(key)).toBe(false);
+    for (const host of ["vistrial.io", "evil-vercel.app", "vercel.app.evil.com"]) expect(isClerkHost(host, "pk_test_abc"), host).toBe(false);
+  });
 });
 
 describe("resolveSiteOrigin", () => {

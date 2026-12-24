@@ -110,7 +110,7 @@ export const notify = internalAction({
   },
 });
 
-/** Newest first. Staff only, with a second factor, like the rest of /admin. */
+/** Newest first. Staff only, like the rest of /admin. */
 export const list = staffQuery({
   args: { limit: v.optional(v.number()) },
   handler: async (ctx, { limit }) => {

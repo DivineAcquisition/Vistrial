@@ -22,7 +22,7 @@ import {
   type LucideIcon,
 } from "@/components/icons";
 import { LiveChatList } from "@/components/chat/chat-library";
-import { EngineeringOsLink } from "@/components/engineering-os/entry";
+import { AdminLink, EngineeringOsLink } from "@/components/engineering-os/entry";
 import { AgentAvatar } from "@/components/live/agent-avatar";
 import { ClientPicker } from "@/components/shell/client-picker";
 import { OrganizationSwitcher } from "@/components/shell/organization-switcher";
@@ -538,6 +538,8 @@ export function JourneySidebar({ agents, pathname, onNavigate }: { agents: RailA
   return <LiveJourneySidebar agents={agents} pathname={pathname} onNavigate={onNavigate} workspaceId={shell.workspaceId} />;
 }
 
+const INTERNAL_ROW = "nav-row min-h-8 min-w-0 gap-2 rounded-lg px-2 py-1.5 text-sm text-foreground";
+
 function LiveJourneySidebar({
   workspaceId,
   ...props
@@ -549,5 +551,10 @@ function LiveJourneySidebar({
 }) {
   const overview = useQuery(api.home.overview, { workspaceId });
   const credits = useQuery(api.billing.status, { workspaceId });
-  return <JourneySidebarView {...props} internal={<EngineeringOsLink listItem onNavigate={props.onNavigate} className="nav-row min-h-8 min-w-0 gap-2 rounded-lg px-2 py-1.5 text-sm text-foreground" />} data={{ overview, credits: credits ? { on: credits.on, balanceCents: credits.balanceCents } : undefined }} />;
+  return <JourneySidebarView {...props} internal={
+        <>
+          <AdminLink listItem onNavigate={props.onNavigate} className={INTERNAL_ROW} />
+          <EngineeringOsLink listItem onNavigate={props.onNavigate} className={INTERNAL_ROW} />
+        </>
+      } data={{ overview, credits: credits ? { on: credits.on, balanceCents: credits.balanceCents } : undefined }} />;
 }

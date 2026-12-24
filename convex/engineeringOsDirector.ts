@@ -12,7 +12,7 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalAction, internalMutation, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { addLink } from "./engagements";
-import { hasSecondFactor } from "./lib/access";
+import { staffSignInOk } from "./lib/access";
 import { revisionsOf } from "./lib/agentLifecycle";
 import { workspaceMutation, workspaceQuery, type MemberAccess } from "./lib/builders";
 import { engineeringOsDecision, type EngineeringOsAction } from "./lib/engineeringOs/access";
@@ -41,7 +41,7 @@ export const LEASE = 30_000;
 
 /** One client's example, once the caller is known to be allowed this. Every refusal reads the same. */
 async function enter(ctx: Ctx, action: EngineeringOsAction, clientId: string) {
-  if (!hasSecondFactor(ctx.identity)) notFound();
+  if (!staffSignInOk(ctx.identity)) notFound();
   const id = ctx.db.normalizeId("clients", clientId);
   // The client guard leaves out a client the member is not assigned to.
   const client = id ? await ctx.db.get(id) : null;
@@ -92,7 +92,7 @@ async function retryStop(ctx: Pick<QueryCtx, "db">, plan: Plan, run: Run, key: s
 export const desk = workspaceQuery({
   args: {},
   handler: async (ctx) => {
-    if (!hasSecondFactor(ctx.identity)) notFound();
+    if (!staffSignInOk(ctx.identity)) notFound();
     const fixtures = await ctx.db.query("engineeringOsFixtures").withIndex("by_workspace", (q) => q.eq("workspaceId", ctx.workspaceId)).collect();
     const clients = [];
     let allowed = false;

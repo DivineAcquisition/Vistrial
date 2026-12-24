@@ -11,8 +11,10 @@ customer app before (`/app/engineering-os`); those addresses are gone, and never
 
 ## Getting in
 
-1. Sign in. `src/proxy.ts` already asks for that on everything under `/admin`.
-2. A Platform Admin, with a second factor on this session.
+1. Sign in on **app.vistrial.io**, with an account that is on the team. The team's address has no sign-in of its own: signed
+   out, everything under `/admin` answers "Not found." (`src/proxy.ts`). The app's sidebar shows the team an **Admin** link.
+2. The server says the person is on the team (`staff`). Everyone else signed in reads the same "Not found." (`StaffOnly`).
+   Engineering OS is for Platform Admins.
 3. `staff.engineeringOsDesk` lists the workspaces the person could work in. Only synthetic ones, and only where the rules
    in `isolation.md` hold for everything except an open grant.
 4. If the workspace is not open yet, the page asks for a reason and a length of time. `staff.openEngineeringOs` makes the
@@ -22,6 +24,16 @@ Every page's own queries check all of it again. Anyone refused reads "Not found.
 
 **Off, which is every production server today:** each page is a missing page, the app has no link to it, and the admin
 desk tells a Platform Admin that it is switched off there.
+
+## Two-factor: not asked for now
+
+**The owner's decision, 2026-12-24:** the team signs in as they do on the app. Clerk did not offer two-factor on the live site, so
+the old rule shut everyone out. Everything else holds: being on the team is a record only the server can add, opening a customer's
+organization still needs a reason and a time, and both are logged.
+
+**What it costs:** one team member's password now reaches the admin desk, and through a logged grant, customers' organizations.
+Turn it back on before the team grows or customers' data is worked on there: enable an authenticator app in Clerk, have
+everyone set it up, then set `STAFF_SECOND_FACTOR` to `required` on the Convex deployment. No release is needed.
 
 ## Later: who sees what inside admin
 

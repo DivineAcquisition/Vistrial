@@ -31,10 +31,14 @@ export function isSiteHost(host: string | null | undefined): boolean {
   return hostname === SITE_HOST || hostname === WWW_SITE_HOST;
 }
 
-/** Sign-in runs on the app hosts. The public site stays free of Clerk. */
-export function isClerkHost(host: string | null | undefined): boolean {
+/**
+ * Sign-in runs on the app hosts. The public site stays free of Clerk. A preview address has sign-in only with
+ * development keys, which know no real account: production keys work on vistrial.io alone.
+ */
+export function isClerkHost(host: string | null | undefined, publishableKey = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY): boolean {
   const hostname = hostnameFromHostHeader(host);
   if (hostname === "localhost" || hostname === "127.0.0.1") return true;
+  if (hostname?.endsWith(".vercel.app")) return Boolean(publishableKey?.startsWith("pk_test_"));
   return isOperatorAppHost(host) || isAdminHost(host) || isForsightHost(host);
 }
 

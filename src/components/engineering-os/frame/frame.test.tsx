@@ -32,7 +32,7 @@ describe("the Engineering OS frame", () => {
   it("says one thing to everyone refused, and never that they are or are not on the team", () => {
     const html = renderToStaticMarkup(<OsRefused onSignOut={() => undefined} />);
     expect(html).toContain("Not found.");
-    expect(html).toContain("two-factor");
+    expect(html).toContain("your team account");
     expect(html).not.toMatch(/Engineering OS|Agents|you are not/i);
   });
 

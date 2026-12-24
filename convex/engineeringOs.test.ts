@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Id, TableNames } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
-import { DEV_DEPLOYMENT_URL } from "./lib/authIssuers";
+import { DEV_DEPLOYMENT_URL, PRODUCTION_DEPLOYMENT_URL as PRODUCTION } from "./lib/authIssuers";
 import { ARCHIVED_WORDS } from "./lib/builders";
 import { GUARDED } from "./lib/clientGuard";
 import { engineeringOsDecision, type EngineeringOsAction } from "./lib/engineeringOs/access";
@@ -21,13 +21,14 @@ import { SYNTHETIC_WORDS, environmentDecision } from "./lib/engineeringOs/enviro
 import { FIXTURES, HARBORLINE_PERSON, capacityTargetCents } from "./lib/engineeringOs/fixtures";
 import { NOT_FOUND } from "./lib/errors";
 import schema from "./schema";
+import { OWNER_USER_ID } from "./staffAdmin";
 
 const modules = import.meta.glob(["./**/*.ts", "!./**/*.test.ts"]);
 const makeTester = () => convexTest(schema, modules);
 type Tester = ReturnType<typeof makeTester>;
 
 const LOCAL = "http://127.0.0.1:3210";
-const PRODUCTION = "https://confident-meerkat-429.convex.cloud";
+const ELSEWHERE = "https://happy-otter-12.convex.cloud";
 const NOW = Date.UTC(2026, 11, 23, 15);
 const HOUR = 3_600_000;
 
@@ -130,8 +131,14 @@ describe("where it may exist", () => {
     expect(decide("development", LOCAL, undefined)).toBe("deployment_unknown");
   });
 
-  it("is refused in production and anywhere else, however it is set", () => {
-    for (const url of [PRODUCTION, "https://happy-otter-12.convex.cloud", `${DEV_DEPLOYMENT_URL}.example.com`, "http://127.0.0.1:3210.example.com", "https://127.0.0.1:3210", "http://10.0.0.4:3210"]) {
+  it("is on where the live site is, until it is set to off there", () => {
+    for (const flag of [undefined, "", "development", "anything"]) expect(decide(flag, undefined, PRODUCTION), flag).toBe("on");
+    expect(decide("off", undefined, PRODUCTION)).toBe("flag_off");
+    expect(decide("off", PRODUCTION, PRODUCTION)).toBe("flag_off");
+  });
+
+  it("is refused anywhere else, however it is set", () => {
+    for (const url of [ELSEWHERE, `${PRODUCTION}.example.com`, PRODUCTION.replace("https", "http"), `${DEV_DEPLOYMENT_URL}.example.com`, "http://127.0.0.1:3210.example.com", "https://127.0.0.1:3210", "http://10.0.0.4:3210"]) {
       expect(decide("development", url, url), url).toBe("not_development");
     }
   });
@@ -142,7 +149,8 @@ describe("the flag and the environment", () => {
     ["absent", () => vi.stubEnv("ENGINEERING_OS", undefined)],
     ["false", () => vi.stubEnv("ENGINEERING_OS", "false")],
     ["invalid", () => vi.stubEnv("ENGINEERING_OS", "yes please")],
-    ["production, with the flag on", () => switchOn(PRODUCTION)],
+    ["another deployment, with the flag on", () => switchOn(ELSEWHERE)],
+    ["the live deployment, set to off", () => { switchOn(PRODUCTION); vi.stubEnv("ENGINEERING_OS", "off"); }],
     ["paired with another backend", () => vi.stubEnv("ENGINEERING_OS_DEPLOYMENT", DEV_DEPLOYMENT_URL)],
     ["missing its own address", () => vi.stubEnv("CONVEX_CLOUD_URL", undefined)],
   ])("%s: no entry, no data, no write, no seed and no reset", async (_, change) => {
@@ -370,7 +378,7 @@ describe("background work, checked when queued and again when run", () => {
   it("does not run once the switch, grant, membership, client or workspace changed, and changes nothing", async () => {
     const cases: [reason: string, change: (w: World) => Promise<unknown> | unknown][] = [
       ["flag_off", () => vi.stubEnv("ENGINEERING_OS", undefined)],
-      ["not_development", () => switchOn(PRODUCTION)],
+      ["not_development", () => switchOn(ELSEWHERE)],
       ["no_open_grant", (w) => w.t.run((ctx) => ctx.db.patch(w.danaGrant, { revokedAt: Date.now() }))],
       ["grant_replaced", async (w) => { await w.t.run((ctx) => ctx.db.patch(w.danaGrant, { revokedAt: Date.now() })); await grant(w.t, "dana", w.meridian); }],
       ["not_staff", (w) => w.t.run(async (ctx) => ctx.db.patch((await ctx.db.query("staff").withIndex("by_user", (q) => q.eq("userId", "dana")).unique())!._id, { role: "service_team" }))],
@@ -593,9 +601,115 @@ describe("the ordinary product beside it", () => {
   it("opens a person's own organization first, and leaves theirs able to change as before", async () => {
     const w = await world();
     const mine = await w.dana.query(api.organizations.mine, {});
-    expect(mine.organizations.map((row) => row.name)).toEqual(["dana and co", FIXTURES.meridian.workspaceName]);
+    // The example is on the team's address, never among the organizations in the app.
+    expect(mine.organizations.map((row) => row.name)).toEqual(["dana and co"]);
+    expect(mine.accounts).toHaveLength(1);
     expect((await w.dana.query(api.workspace.mine, {}))?.workspaceId).toBe(w.own.dana);
     await w.dana.mutation(api.workspace.setAgentState, { workspaceId: w.own.dana, slug: "growth-architect", state: "on" });
     expect(await w.dana.mutation(api.clients.create, { workspaceId: w.own.dana, type: "business", name: "Ordinary", business: {} })).toBeTruthy();
+  });
+});
+
+describe("on the live deployment", () => {
+  const live = () => {
+    vi.stubEnv("CONVEX_CLOUD_URL", PRODUCTION);
+    vi.stubEnv("ENGINEERING_OS", undefined);
+    vi.stubEnv("ENGINEERING_OS_DEPLOYMENT", undefined);
+  };
+  const ensure = (t: Tester) => t.mutation(internal.engineeringOsFixtures.ensureLive, {});
+  /** The owner and a customer, each with an organization of their own, and somebody from support. */
+  async function site() {
+    live();
+    const t = makeTester();
+    const owner = t.withIdentity(person(OWNER_USER_ID, false));
+    const customer = t.withIdentity(person("customer", false));
+    const own = await owner.mutation(api.workspace.create, { name: "The owner's own" });
+    const theirs = await customer.mutation(api.workspace.create, { name: "A real customer" });
+    await t.mutation(internal.staffAdmin.enroll, { userId: "support", role: "service_team" });
+    return { t, owner, customer, support: t.withIdentity(person("support", false)), own, theirs };
+  }
+
+  it("waits for the owner, plants the example once, and opens it for a first look that ends", async () => {
+    const s = await site();
+    expect(await ensure(s.t)).toEqual({ state: "waiting" });
+    await s.t.mutation(internal.staffAdmin.ensureOwner, {});
+    expect(await ensure(s.t)).toEqual({ state: "planted" });
+    const before = await everything(s.t);
+    expect(await ensure(s.t)).toEqual({ state: "unchanged" });
+    expect(await everything(s.t)).toEqual(before);
+
+    const desk = await s.owner.query(api.staff.engineeringOsDesk, {});
+    expect(desk.workspaces).toMatchObject([{ name: FIXTURES.meridian.workspaceName }]);
+    expect(Math.round((desk.workspaces[0].openUntil! - NOW) / HOUR)).toBe(72);
+    const workspaceId = desk.workspaces[0].workspaceId;
+    const { clients } = await s.owner.query(api.engagements.clients, { workspaceId });
+    expect(clients).toMatchObject([{ name: FIXTURES.meridian.clientName, engagements: 2 }]);
+    vi.setSystemTime(NOW + 73 * HOUR);
+    expect(await message(s.owner.query(api.engagements.clients, { workspaceId }))).toBe(NOT_FOUND);
+    await s.owner.mutation(api.staff.openEngineeringOs, { workspaceId, reason: "Another look", hours: 4 });
+    expect((await s.owner.query(api.engagements.clients, { workspaceId })).clients).toHaveLength(1);
+  });
+
+  it("never reaches a customer's organization, nor lets a customer or support staff reach it", async () => {
+    const s = await site();
+    await s.t.mutation(internal.staffAdmin.ensureOwner, {});
+    await ensure(s.t);
+    const [{ workspaceId }] = (await s.owner.query(api.staff.engineeringOsDesk, {})).workspaces;
+    for (const caller of [s.customer, s.support, s.t]) {
+      expect(await message(caller.query(api.staff.engineeringOsDesk, {}))).toBe(NOT_FOUND);
+      expect(await message(caller.query(api.engagements.clients, { workspaceId }))).toBe(NOT_FOUND);
+    }
+    expect((await s.customer.query(api.organizations.mine, {})).organizations.map((row) => row.name)).toEqual(["A real customer"]);
+    expect((await s.owner.query(api.organizations.mine, {})).organizations.map((row) => row.name)).toEqual(["The owner's own"]);
+    // Even with a staff grant, a real organization has no Engineering OS, and neither has the owner's own.
+    await s.owner.mutation(api.staff.grant, { workspaceId: s.theirs, reason: "Helping the customer", hours: 4 });
+    for (const real of [s.theirs, s.own]) {
+      expect(await message(s.owner.query(api.engagements.clients, { workspaceId: real }))).toBe(NOT_FOUND);
+      expect(await message(s.owner.mutation(api.staff.openEngineeringOs, { workspaceId: real, reason: "Trying this", hours: 4 }))).toBe(NOT_FOUND);
+    }
+    // And the example still refuses every ordinary change, so nothing in it can be sent, run or charged.
+    await s.t.run(async (ctx) => {
+      const row = await ctx.db.query("members").withIndex("by_workspace_user", (q) => q.eq("workspaceId", workspaceId).eq("userId", OWNER_USER_ID)).unique();
+      await ctx.db.patch(row!._id, { role: "owner" });
+    });
+    expect(await message(s.owner.mutation(api.clients.create, { workspaceId, type: "business", name: "X", business: {} }))).toBe(SYNTHETIC_WORDS);
+  });
+
+  it("goes at once when it is set to off, and does nothing on any other deployment", async () => {
+    const s = await site();
+    await s.t.mutation(internal.staffAdmin.ensureOwner, {});
+    for (const url of [LOCAL, DEV_DEPLOYMENT_URL, ELSEWHERE]) {
+      switchOn(url);
+      expect(await ensure(s.t), url).toEqual({ state: "elsewhere" });
+    }
+    live();
+    await ensure(s.t);
+    vi.stubEnv("ENGINEERING_OS", "off");
+    expect(await message(s.owner.query(api.staff.engineeringOsDesk, {}))).toBe(NOT_FOUND);
+    expect(await ensure(s.t)).toEqual({ state: "elsewhere" });
+  });
+
+  it("replaces an older version of the example and nothing else, and leaves one with something unexpected in it alone", async () => {
+    const s = await site();
+    await s.t.mutation(internal.staffAdmin.ensureOwner, {});
+    await ensure(s.t);
+    const others = await s.t.run(async (ctx) => (await ctx.db.query("workspaces").collect()).filter((row) => !row.synthetic));
+    const older = () => s.t.run(async (ctx) => {
+      for (const row of await ctx.db.query("engineeringOsFixtures").collect()) await ctx.db.patch(row._id, { version: 1 });
+      for (const row of await ctx.db.query("workspaces").collect()) if (row.synthetic) await ctx.db.patch(row._id, { synthetic: { ...row.synthetic, version: 1 } });
+    });
+    await older();
+    expect(await ensure(s.t)).toEqual({ state: "planted" });
+    const after = await s.t.run((ctx) => ctx.db.query("workspaces").collect());
+    expect(after.filter((row) => row.synthetic)).toHaveLength(2);
+    expect(after.filter((row) => !row.synthetic)).toEqual(others);
+    expect((await s.owner.query(api.staff.engineeringOsDesk, {})).workspaces).toHaveLength(1);
+
+    await older();
+    const { workspaceId } = await s.t.run(async (ctx) => (await ctx.db.query("engineeringOsFixtures").collect())[0]);
+    await s.t.run((ctx) => ctx.db.insert("clients", { workspaceId, type: "business", name: "Added", normalizedName: "added", status: "active", createdBy: "x", createdAt: 1, updatedAt: 1 }));
+    const before = await everything(s.t);
+    expect(await ensure(s.t)).toMatchObject({ state: "refused" });
+    expect(await everything(s.t)).toEqual(before);
   });
 });

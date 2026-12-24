@@ -486,3 +486,15 @@ and access taken away while a page was open. 390, 768 and 1440 px. No console er
 asked the server without end, because a query's name is a new object each time it is written.
 
 **Blocked, not failed:** a real Clerk sign-in with a second factor. Needs a person. **Rollback and gaps:** `engagements.md`.
+
+## Between Phases 08 and 09: getting in (2026-12-24)
+
+The owner could not see any of it. Three causes, each found and fixed:
+
+1. The team's address asked for two-factor, which the live sign-in does not offer. It now takes the app's sign-in (`address.md`)
+2. The live backend most likely had no staff record for the owner. A scheduled job adds it once (`staffAdmin.ensureOwner`)
+3. Engineering OS was refused in production. By the owner's decision it is on there for Platform Admins, with invented data
+   only (`isolation.md`). **This replaces the Phase 03 rule for that one deployment**
+
+New tests cover the live deployment: a customer, support staff and a signed-out person are refused, a real organization is never
+opened even with a grant, the off switch works, and the example is planted once and replaced safely.

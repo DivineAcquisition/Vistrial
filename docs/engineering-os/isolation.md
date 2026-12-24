@@ -1,7 +1,21 @@
 # Engineering OS: isolation
 
-Built in Phase 03. Engineering OS is **off everywhere unless someone turns it on for one development deployment**,
-and it can only ever show invented data. Production refuses it whatever is set.
+Built in Phase 03. It can only ever show invented data.
+
+**On the live site it is on, for Platform Admins** (the owner's decision, 2026-12-24, replacing "never in production" from
+Phase 03: it is the owner's own tool, and they could not see it). Everywhere else it is off unless someone turns it on for one
+development deployment.
+
+**What did not change:** rows 4 to 10 below hold there exactly as anywhere. A real organization does not carry the seed's marker, so
+Engineering OS cannot open one, whoever asks. Section 2 holds too: nothing in the example can be sent, run or charged.
+
+**To turn it off on the live site, at once:** set `ENGINEERING_OS` to `off` on the live Convex deployment. No release is needed.
+(Set it in Vercel too and the pages are missing after the next deployment.)
+
+**The example keeps itself there.** `engineeringOsFixtures.ensureLive` runs every 10 minutes. It plants the example for the owner
+once, opens it for the first 72 hours with a logged grant, and replaces it when a release brings a new `FIXTURE_VERSION`. It
+removes nothing but a marked example with nothing unexpected in it, and does nothing on any other deployment. What you changed
+in the example goes with the old version.
 
 - Page: `/admin/os`, on the team's address (`address.md`)
 - Way in: a row on the admin desk, and a link in the app's sidebar for the Vistrial team
@@ -13,7 +27,7 @@ Every row must hold, on every call. Anyone refused sees only "Not found."
 
 | | Condition | Read from | Refused as |
 |---|---|---|---|
-| 1 | The deployment is a person's own machine (`http://127.0.0.1:<port>`) or the one named development deployment (`DEV_DEPLOYMENT_URL` in `convex/lib/authIssuers.ts`) | The address Convex gives a deployment about itself. No setting can claim it | `not_development`, `deployment_unknown` |
+| 1 | The deployment is the live one (then rows 2 and 3 do not apply, only `off`), a person's own machine (`http://127.0.0.1:<port>`) or the one named development deployment (`DEV_DEPLOYMENT_URL` in `convex/lib/authIssuers.ts`) | The address Convex gives a deployment about itself. No setting can claim it | `not_development`, `deployment_unknown` |
 | 2 | `ENGINEERING_OS` is exactly `development` | Convex setting | `flag_off`, `flag_invalid` |
 | 3 | `ENGINEERING_OS_DEPLOYMENT` is this deployment's own address | Convex setting, compared with row 1 | `pair_mismatch` |
 | 4 | The workspace carries the seed's marker, at this version, and is not archived | `workspaces.synthetic` | `workspace_not_synthetic`, `fixture_version`, `workspace_archived` |
@@ -28,8 +42,8 @@ Every row must hold, on every call. Anyone refused sees only "Not found."
 
 - **No new permission was invented.** Rows 6 and 7 are the Vistrial team's existing access. A workspace Owner or
   Admin does not get in, and neither does an email domain.
-- **The web server applies rows 1 to 3 too**, about the backend it is built for, and also refuses when
-  `VERCEL_ENV` is `production`. That only decides what is drawn. A preview must name the development backend in
+- **The web server applies rows 1 to 3 too**, about the backend it is built for, and pairs the
+  live site only with the live backend. That only decides what is drawn. A preview must name the development backend in
   both settings; a preview address or `NODE_ENV` proves nothing.
 - **The platform halt keeps its meaning.** It stops agent work, not a person's own click, as elsewhere in Vistrial.
 - **Time running out** does not re-run a Convex query, so the page also clears itself when the grant ends.
@@ -47,7 +61,9 @@ a real person, a CRM or a bill.
 | Billing | An account of its own that matches no billing customer |
 | Email | Its people have no address on file |
 | Connecting an account or inviting someone | Everyone in it is a Member |
-| Being seen when switched off | `requireMember` and `organizations.mine` treat it as missing |
+| Being seen when switched off | `requireMember` treats it as missing |
+| Being mixed with real organizations | `organizations.mine` never lists it in the app |
+| The scheduled jobs | Each acts only on a connection, a setting or a shared link. The example has none (looked at one by one, 2026-12-24) |
 
 Still possible: a person's own notes, collections and preferences, which reach nobody.
 

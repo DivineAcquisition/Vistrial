@@ -37,6 +37,9 @@ crons.interval("fill default model routes", { hours: 1 }, internal.platform.ensu
  */
 crons.interval("put the owner on the team", { minutes: 10 }, internal.staffAdmin.ensureOwner, {});
 
+/** Keeps Engineering OS's invented example on the live deployment, for the Vistrial team. Does nothing anywhere else, and only looks once it is there. */
+crons.interval("keep the Engineering OS example", { minutes: 10 }, internal.engineeringOsFixtures.ensureLive, {});
+
 /** Keeps connected Meta ad accounts' results fresh (read-only). */
 crons.interval("refresh Meta ad results", { hours: 3 }, internal.metaAds.syncAll, {});
 

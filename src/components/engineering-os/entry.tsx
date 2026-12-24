@@ -18,7 +18,7 @@ export function EngineeringOsProvider({ on, children }: { on: boolean; children:
 
 /**
  * The way from the app to Engineering OS on admin.vistrial.io, in either sidebar. Only for Platform Admins, and only
- * where Engineering OS is on: customers, support staff and production get nothing. The page checks for itself who is asking.
+ * where Engineering OS is on: customers and support staff get nothing. The page checks for itself who is asking.
  */
 export function EngineeringOsLink({ className, onNavigate, listItem = false }: { className?: string; onNavigate?: () => void; listItem?: boolean }) {
   const on = useContext(OnContext);

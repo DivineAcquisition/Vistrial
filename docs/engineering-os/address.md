@@ -22,8 +22,8 @@ customer app before (`/app/engineering-os`); those addresses are gone, and never
 
 Every page's own queries check all of it again. Anyone refused reads "Not found." and how to use another account.
 
-**Off, which is every production server today:** each page is a missing page, the app has no link to it, and the admin
-desk tells a Platform Admin that it is switched off there.
+**On the live site it is on for Platform Admins since 2026-12-24** (`isolation.md`). Where it is off, each page is a missing
+page, the app has no link to it, and the admin desk says that it is switched off there.
 
 ## Two-factor: not asked for now
 

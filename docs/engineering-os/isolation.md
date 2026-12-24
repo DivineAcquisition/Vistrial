@@ -108,7 +108,7 @@ sign-in needs Clerk.
 
 ### In the browser, on the shared development deployment
 
-**Not done yet.** It needs a person with access to that deployment:
+**To open it at a web address instead, see `development-site.md`.** To run it on your own computer:
 
 1. Set up sign-in as in `docs/rebuild/clerk-dev-setup.md`. The account needs two-factor on.
 2. Push this branch to the development deployment (`npx convex dev`). It adds a table, two indexes and an optional field.
@@ -164,8 +164,8 @@ real Convex backend on this machine, with invented identities, and a real browse
 **No settings at all:** every `/app` page used to fail with an error page. Fixed afterwards: the app says "Vistrial
 isn't connected here" and draws nothing else (`src/components/shell/app-frame.tsx`).
 
-**Previews cannot open it.** `src/proxy.ts` sends `/app` on a `vercel.app` address to the production app, where
-Engineering OS is refused. Use `npm run dev` with the shared development deployment.
+**Ordinary previews cannot open it:** they have neither the settings nor development sign-in. One branch can, see
+`development-site.md`.
 
 ## 8. For Phase 04
 

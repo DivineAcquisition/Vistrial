@@ -6,6 +6,21 @@
 # when Vercel is building production. Previews must never deploy to prod.
 set -eu
 
+# The team's development site (docs/engineering-os/development-site.md): one preview branch whose settings name the
+# shared development deployment. It only draws what is there. It never pushes functions or copies secrets, and no
+# production build can take this path.
+if [ "${VERCEL_ENV:-}" = "preview" ] && [ "${ENGINEERING_OS:-}" = "development" ] && [ -n "${ENGINEERING_OS_DEPLOYMENT:-}" ]; then
+  case "${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:-}" in
+    pk_test_*) ;;
+    *)
+      echo "The development site needs the development sign-in key (pk_test_)." >&2
+      exit 1
+      ;;
+  esac
+  echo "Development site: building against $ENGINEERING_OS_DEPLOYMENT, without deploying to it."
+  NEXT_PUBLIC_CONVEX_URL="$ENGINEERING_OS_DEPLOYMENT" exec npm run build
+fi
+
 if [ "${VERCEL_ENV:-}" = "production" ] && [ -z "${CONVEX_DEPLOY_KEY:-}" ]; then
   CONVEX_DEPLOY_KEY="${CONVEX_PROD_DEPLOY_KEY:-}"
 fi

@@ -39,6 +39,38 @@ export const enroll = internalMutation({
   },
 });
 
+/** The owner's own account on the live sign-in. An id, not a secret: it opens nothing without that account's password. */
+export const OWNER_USER_ID = "user_3LINiALU3O6OsEytemCg8p0QAou";
+
+/**
+ * Makes the owner a Platform Admin, once per deployment, without anyone running a function by hand (the owner's request,
+ * 2026-12-24). It remembers that it has, so a later `remove` or `rotate` stands and is never undone. Internal: no client
+ * can call it, and it takes no argument that could name somebody else.
+ */
+export const ensureOwner = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const controls = await ctx.db
+      .query("platformControls")
+      .withIndex("by_key", (q) => q.eq("key", "platform"))
+      .unique();
+    if (controls?.ownerEnrolledAt !== undefined) return { enrolled: false };
+    const existing = await ctx.db
+      .query("staff")
+      .withIndex("by_user", (q) => q.eq("userId", OWNER_USER_ID))
+      .unique();
+    if (existing?.role !== "platform_admin") {
+      if (existing) await ctx.db.patch(existing._id, { role: "platform_admin" });
+      const staffId = existing?._id ?? (await ctx.db.insert("staff", { userId: OWNER_USER_ID, role: "platform_admin" }));
+      await writeAudit(ctx, { actorType: "system", actorId: "system", action: "staff.enrolled", subject: staffId });
+    }
+    const now = Date.now();
+    if (controls) await ctx.db.patch(controls._id, { ownerEnrolledAt: now });
+    else await ctx.db.insert("platformControls", { key: "platform", halted: false, ownerEnrolledAt: now });
+    return { enrolled: true };
+  },
+});
+
 export const remove = internalMutation({
   args: { userId: v.string() },
   handler: async (ctx, args) => {

@@ -3341,5 +3341,7 @@ export default defineSchema({
   platformControls: defineTable({
     key: v.literal("platform"),
     halted: v.boolean(),
+    /** When the owner's account was put on the team (staffAdmin.ensureOwner). Once set, it never happens again here. */
+    ownerEnrolledAt: v.optional(v.number()),
   }).index("by_key", ["key"]),
 });

@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import { NOT_FOUND } from "./lib/errors";
 import * as staffFns from "./staff";
+import { OWNER_USER_ID } from "./staffAdmin";
 import schema from "./schema";
 
 const modules = import.meta.glob(["./**/*.ts", "!./**/*.test.ts"]);
@@ -47,6 +48,37 @@ describe("staff access", () => {
     }
     await t.mutation(internal.staffAdmin.remove, { userId: "staff-1" });
     await expect(staff.query(api.platform.get, {})).rejects.toThrow(NOT_FOUND);
+  });
+
+  it("puts the owner on the team once, and never undoes a later decision", async () => {
+    const t = convexTest(schema, modules);
+    await t.mutation(internal.seed.agents, {});
+    const owner = t.withIdentity(person(OWNER_USER_ID, "owner@example.com"));
+    await expect(owner.query(api.platform.get, {})).rejects.toThrow(NOT_FOUND);
+
+    expect(await t.mutation(internal.staffAdmin.ensureOwner, {})).toEqual({ enrolled: true });
+    expect(await owner.query(api.platform.get, {})).toEqual({ halted: false, platformAdmin: true });
+    expect((await owner.query(api.organizations.mine, {})).team).toBe(true);
+    // Nobody else came with it.
+    expect(await t.run((ctx) => ctx.db.query("staff").collect())).toHaveLength(1);
+    await expect(t.withIdentity(person("stranger", "owner@example.com")).query(api.platform.get, {})).rejects.toThrow(NOT_FOUND);
+
+    // The stop still works on the same record, and taking the owner off holds.
+    await owner.mutation(api.platform.setHalt, { halted: true });
+    expect(await t.mutation(internal.staffAdmin.ensureOwner, {})).toEqual({ enrolled: false });
+    expect((await owner.query(api.platform.get, {})).halted).toBe(true);
+    await t.mutation(internal.staffAdmin.remove, { userId: OWNER_USER_ID });
+    expect(await t.mutation(internal.staffAdmin.ensureOwner, {})).toEqual({ enrolled: false });
+    await expect(owner.query(api.platform.get, {})).rejects.toThrow(NOT_FOUND);
+  });
+
+  it("leaves an owner who was put on by hand as they are, and lifts one who was put on as support", async () => {
+    for (const role of ["platform_admin", "service_team"] as const) {
+      const t = convexTest(schema, modules);
+      await t.mutation(internal.staffAdmin.enroll, { userId: OWNER_USER_ID, role });
+      await t.mutation(internal.staffAdmin.ensureOwner, {});
+      expect(await t.run((ctx) => ctx.db.query("staff").collect())).toMatchObject([{ userId: OWNER_USER_ID, role: "platform_admin" }]);
+    }
   });
 
   it("refuses every staff function without a second factor where a deployment asks for one", async () => {
